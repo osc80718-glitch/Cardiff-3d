@@ -103,10 +103,10 @@ function start(token){
 
  /* ---------- the car ---------- */
  const car={lat:51.4813,lon:-3.1800,h:Cesium.Math.toRadians(270),v:0,alt:GROUND,vy:0,steer:0};
- const carPos=new Cesium.Cartesian3(),carQ=new Cesium.Quaternion();
- const updPose=()=>{Cesium.Cartesian3.fromRadians(car.lon,car.lat,car.alt,undefined,carPos);Cesium.Transforms.headingPitchRollQuaternion(carPos,new Cesium.HeadingPitchRoll(car.h-Math.PI/2,0,0),undefined,carQ)};
+ const carPos=new Cesium.Cartesian3();let carQ=new Cesium.Quaternion();
+ const updPose=()=>{Cesium.Cartesian3.fromRadians(car.lon,car.lat,car.alt,undefined,carPos);carQ=Cesium.Transforms.headingPitchRollQuaternion(carPos,new Cesium.HeadingPitchRoll(car.h-Math.PI/2,0,0))};
  car.lat=Cesium.Math.toRadians(car.lat);car.lon=Cesium.Math.toRadians(car.lon);updPose();
- const P=new Cesium.CallbackProperty(()=>carPos,false),Q=new Cesium.CallbackProperty(()=>carQ,false);
+ const Q=new Cesium.CallbackProperty(()=>carQ,false);
  const part=(dim,off,col)=>viewer.entities.add({show:false,position:new Cesium.CallbackProperty(()=>{const m=Cesium.Transforms.eastNorthUpToFixedFrame(carPos);const o=new Cesium.Cartesian3(Math.sin(car.h)*off[0]+Math.cos(car.h)*off[1],Math.cos(car.h)*off[0]-Math.sin(car.h)*off[1],off[2]);return Cesium.Matrix4.multiplyByPoint(m,o,new Cesium.Cartesian3())},false),orientation:Q,box:{dimensions:new Cesium.Cartesian3(...dim),material:Cesium.Color.fromCssColorString(col)}});
  // off = [forward, right, up] metres; dim = [length, width, height]
  const parts=[part([4.4,1.9,.75],[0,0,.75],'#d0182c'),part([2.3,1.7,.6],[-.25,0,1.4],'#1b242c'),part([.3,1.6,.25],[2.1,0,.85],'#fff6c8'),part([.25,1.7,.2],[-2.15,0,.9],'#ff2a2a'),
