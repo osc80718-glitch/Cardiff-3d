@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Cardiff in 3D</title>
 <script src="https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/Cesium.js"></script>
 <link href="https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
 <style>
 :root{--ui:rgba(13,21,29,.86);--ink:#f3f5f7;--mute:#b4bfc9;--red:#e0304a}
-*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box}
 html,body,#map{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1527;font:15px/1.45 system-ui,-apple-system,sans-serif;color:var(--ink)}
 button,input{font:600 14px system-ui,-apple-system,sans-serif}
 button{color:var(--ink);background:var(--ui);border:1px solid rgba(255,255,255,.18);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
@@ -19,153 +19,78 @@ button.on{background:var(--red);border-color:var(--red)}
 #top p{margin:2px 0 0;font-size:13px;color:var(--mute)}
 #top{right:120px}
 #ctl{position:fixed;top:10px;right:10px;z-index:50;display:flex;flex-direction:column;gap:6px}
-#ctl button,#bar button,#pads button,#hud button{touch-action:manipulation;position:relative;z-index:50}
+#ctl button,#bar button{touch-action:manipulation;position:relative;z-index:50}
 #err{position:fixed;left:10px;right:10px;top:50%;z-index:60;background:#b3182b;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:10px;display:flex;gap:8px;overflow-x:auto;z-index:5;scrollbar-width:none}
 #bar::-webkit-scrollbar{display:none}#bar button{flex:none}
 #info{position:fixed;left:10px;right:10px;bottom:70px;max-width:440px;margin:0 auto;background:var(--ui);border-radius:18px;padding:14px 16px;z-index:6;display:none}
 #info.on{display:block}#info .k{font-size:13px;color:#ff8597;font-weight:600}#info h2{margin:2px 40px 0 0;font-size:22px;line-height:1.15}#info p{margin:8px 0 0;color:#dfe6ec}
 #info .x{position:absolute;top:6px;right:6px;width:44px;padding:0;background:none;border:0;font-size:22px}
-#gate{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#0b1527;padding:20px}
+#gate{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:#0b1527;padding:20px}
 #gate div{max-width:420px;background:#14202c;border-radius:18px;padding:20px}
 #gate h2{margin:0 0 6px}#gate p{color:var(--mute);margin:0 0 12px}
-#gate input{width:100%;min-height:44px;border-radius:10px;border:1px solid #3a4a5a;background:#0b1527;color:var(--ink);padding:0 12px;font-size:16px;margin-bottom:10px;-webkit-user-select:text;user-select:text}
+#gate input{width:100%;min-height:44px;border-radius:10px;border:1px solid #3a4a5a;background:#0b1527;color:var(--ink);padding:0 12px;font-size:16px;margin-bottom:10px}
 .cesium-viewer-bottom{bottom:64px!important}
-/* drive mode */
-#hud{position:fixed;top:80px;left:10px;z-index:6;display:none;gap:8px;flex-direction:column;pointer-events:none}
-#hud .p{background:var(--ui);border-radius:12px;padding:6px 10px}
-#hud .row{display:flex;gap:6px}#hud .row button{min-height:40px;padding:0 10px;font-size:13px}
-#hud{top:auto!important;bottom:170px;max-width:60vw}
-#spd{font-size:26px;font-weight:800;line-height:1}#spd small{font-size:13px;color:var(--mute);font-weight:600}
-#found{font-size:13px;color:var(--mute)}#found b{color:#fff;font-size:16px}
-#pads{position:fixed;left:0;right:0;bottom:70px;z-index:7;display:none;justify-content:space-between;padding:0 14px;pointer-events:none}
-#pads .g{display:flex;gap:12px;pointer-events:auto}
-#pads button{width:74px;height:74px;border-radius:50%;font-size:26px;touch-action:none;background:rgba(13,21,29,.7)}
-#pads button.dn{background:var(--red)}
-#toast{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);background:var(--ui);border-radius:16px;padding:12px 18px;z-index:9;font-weight:700;font-size:18px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
-body.drive #bar button[data-id]{opacity:.95}
-body.drive #top p{display:none}
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="top"><div class="t"><h1>Cardiff <b>in 3D</b></h1><p>Drag to move, pinch to zoom, two fingers to tilt and turn. Tap a landmark to fly there.</p></div>
 </div>
-<div id="ctl"><button id="drive" type="button">🚗 Drive</button><button id="tour" type="button">Tour</button><button id="home" type="button">Overview</button></div>
+<div id="ctl"><button id="tour" type="button">Tour</button><button id="home" type="button">Overview</button></div>
 <div id="err"></div>
-<div id="hud"><div class="p"><div id="spd">0 <small>mph</small></div></div><div class="p" id="found">Landmarks found <b>0/16</b></div><div class="row"><button id="camb" style="pointer-events:auto">Camera: High</button><button id="unstick" style="pointer-events:auto">Unstick</button></div></div>
-<div id="pads"><div class="g"><button id="kl" aria-label="Steer left">◀</button><button id="kr" aria-label="Steer right">▶</button></div><div class="g"><button id="kb" aria-label="Brake and reverse">▼</button><button id="kg" aria-label="Accelerate">▲</button></div></div>
-<div id="toast"></div>
 <div id="info"><button class="x" id="x" aria-label="Close">×</button><div class="k" id="ik"></div><h2 id="ih"></h2><p id="ip"></p></div>
 <div id="bar"></div>
 <div id="gate"><div><h2>Add your Cesium ion token</h2><p>Paste the access token from your Cesium ion account. It's saved only in this browser, so you only need to do this once.</p><input id="tok" placeholder="Paste token here" autocomplete="off"><button id="go" style="width:100%">Open Cardiff</button></div></div>
 <script>
 const showErr=m=>{const e=document.getElementById('err');e.style.display='block';e.textContent='Error: '+m+'\n(Screenshot this and send it to Claude.)'};
 addEventListener('error',e=>showErr(e.message+(e.lineno?' (line '+e.lineno+')':'')));
-addEventListener('unhandledrejection',e=>showErr(String(e.reason&&e.reason.message||e.reason)));
-const ACT={};['drive','tour','home'].forEach(id=>{const b=document.getElementById(id);const f=e=>{e.preventDefault();e.stopPropagation();if(ACT[id])ACT[id]();else showErr('The map has not finished starting yet. Wait a few seconds and try again.')};b.addEventListener('click',f)});
+const ACT={};['tour','home'].forEach(id=>document.getElementById(id).addEventListener('click',e=>{e.preventDefault();if(ACT[id])ACT[id]()}));
+// Optional: paste your token between the quotes to skip the token screen.
 const TOKEN = "";
-// id, name, kind, lat, lon, view range, description, view heading, spawn lat, spawn lon, spawn heading (deg from north)
+
 const LM=[
- ['castle','Cardiff Castle','Castle · city centre',51.4822,-3.1812,330,'Two thousand years on one site: a Roman fort, a Norman keep on its moated mound, and a Victorian Gothic mansion for the Marquesses of Bute.',200,51.4813,-3.1800,270],
- ['stadium','Principality Stadium','National stadium',51.4782,-3.1826,420,'Wales\'s national stadium on the bank of the Taff, opened in 1999, with a retractable roof and four huge white masts.',20,51.4792,-3.1808,180],
- ['cityhall','City Hall','Civic centre · Cathays Park',51.4862,-3.1786,330,'Edwardian Portland stone civic palace opened in 1906, with a Welsh dragon on its dome and a tall clock tower.',200,51.4858,-3.1817,0],
- ['museum','National Museum Cardiff','Museum · Cathays Park',51.4859,-3.1770,300,'Art, natural history and geology under one dome, including a celebrated collection of Impressionist paintings.',180,51.4850,-3.1780,90],
- ['market','Cardiff Market','Victorian indoor market',51.4800,-3.1795,260,'Victorian market opened in 1891 under a big glass roof, between St Mary Street and Trinity Street.',90,51.4797,-3.1806,180],
- ['stdavids','St David\'s','Shopping centre',51.4800,-3.1750,380,'The main shopping centre: a long glass-roofed mall from Queen Street towards The Hayes.',160,51.4783,-3.1735,90],
- ['station','Cardiff Central','Railway station',51.4760,-3.1792,350,'The main railway station, with a 1930s stone frontage facing Central Square.',0,51.4768,-3.1795,90],
- ['bute','Bute Park','Park · river walk',51.4880,-3.1870,600,'About 130 acres of former castle grounds running north along the River Taff.',160,51.4850,-3.1830,0],
- ['wmc','Wales Millennium Centre','Arts centre · Cardiff Bay',51.4650,-3.1635,380,'Home of opera, dance and theatre in Wales since 2004, under a bronze-coloured steel shell cut with giant lettering.',200,51.4662,-3.1645,180],
- ['senedd','The Senedd','Welsh Parliament',51.4641,-3.1617,320,'Richard Rogers\' glass and cedar parliament building, opened in 2006.',220,51.4650,-3.1615,90],
- ['pierhead','Pierhead Building','Victorian landmark · Cardiff Bay',51.4638,-3.1627,280,'Red terracotta building of 1897 for the Bute Dock Company, nicknamed "Baby Big Ben".',220,51.4645,-3.1630,180],
- ['norwegian','Norwegian Church','Arts centre · Cardiff Bay',51.4614,-3.1640,260,'White wooden church first built in 1868 for Scandinavian sailors; Roald Dahl was christened here.',30,51.4620,-3.1655,180],
- ['barrage','Cardiff Bay Barrage','Barrage and locks',51.4500,-3.1630,1100,'Finished in 1999, it turned tidal mudflats into a 500-acre freshwater lake.',330,51.4535,-3.1590,220],
- ['roath','Roath Park Lake','Park · lighthouse memorial',51.4995,-3.1715,600,'Victorian boating lake with a lighthouse memorial to Scott\'s Terra Nova expedition, which sailed from Cardiff in 1910.',200,51.4985,-3.1735,0],
- ['llandaff','Llandaff Cathedral','Cathedral · Llandaff',51.4960,-3.2180,380,'Medieval cathedral with a tall spire; inside, a concrete arch carries Epstein\'s aluminium Christ in Majesty.',120,51.4950,-3.2165,270],
- ['sophia','Sophia Gardens','Cricket ground',51.4870,-3.1920,450,'Home of Glamorgan County Cricket Club, across the Taff from Bute Park.',150,51.4860,-3.1905,0]
+ ['castle','Cardiff Castle','Castle · city centre',51.4822,-3.1812,330,'Two thousand years on one site: a Roman fort, a Norman keep on its moated mound, and a Victorian Gothic mansion for the Marquesses of Bute.',200],
+ ['stadium','Principality Stadium','National stadium',51.4782,-3.1826,420,'Wales\'s national stadium on the bank of the Taff, opened in 1999, with a retractable roof and four huge white masts.',20],
+ ['cityhall','City Hall','Civic centre · Cathays Park',51.4862,-3.1786,330,'Edwardian Portland stone civic palace opened in 1906, with a Welsh dragon on its dome and a tall clock tower.',200],
+ ['museum','National Museum Cardiff','Museum · Cathays Park',51.4859,-3.1770,300,'Art, natural history and geology under one dome, including a celebrated collection of Impressionist paintings.',180],
+ ['market','Cardiff Market','Victorian indoor market',51.4800,-3.1795,260,'Victorian market opened in 1891 under a big glass roof, between St Mary Street and Trinity Street.',90],
+ ['stdavids','St David\'s','Shopping centre',51.4800,-3.1750,380,'The main shopping centre: a long glass-roofed mall from Queen Street towards The Hayes.',160],
+ ['station','Cardiff Central','Railway station',51.4760,-3.1792,350,'The main railway station, with a 1930s stone frontage facing Central Square.',0],
+ ['bute','Bute Park','Park · river walk',51.4880,-3.1870,600,'About 130 acres of former castle grounds running north along the River Taff.',160],
+ ['wmc','Wales Millennium Centre','Arts centre · Cardiff Bay',51.4650,-3.1635,380,'Home of opera, dance and theatre in Wales since 2004, under a bronze-coloured steel shell cut with giant lettering.',200],
+ ['senedd','The Senedd','Welsh Parliament',51.4641,-3.1617,320,'Richard Rogers\' glass and cedar parliament building, opened in 2006.',220],
+ ['pierhead','Pierhead Building','Victorian landmark · Cardiff Bay',51.4638,-3.1627,280,'Red terracotta building of 1897 for the Bute Dock Company, nicknamed "Baby Big Ben".',220],
+ ['norwegian','Norwegian Church','Arts centre · Cardiff Bay',51.4614,-3.1640,260,'White wooden church first built in 1868 for Scandinavian sailors; Roald Dahl was christened here.',30],
+ ['barrage','Cardiff Bay Barrage','Barrage and locks',51.4500,-3.1630,1100,'Finished in 1999, it turned tidal mudflats into a 500-acre freshwater lake.',330],
+ ['roath','Roath Park Lake','Park · lighthouse memorial',51.4995,-3.1715,600,'Victorian boating lake with a lighthouse memorial to Scott\'s Terra Nova expedition, which sailed from Cardiff in 1910.',200],
+ ['llandaff','Llandaff Cathedral','Cathedral · Llandaff',51.4960,-3.2180,380,'Medieval cathedral with a tall spire; inside, a concrete arch carries Epstein\'s aluminium Christ in Majesty.',120],
+ ['sophia','Sophia Gardens','Cricket ground',51.4870,-3.1920,450,'Home of Glamorgan County Cricket Club, across the Taff from Bute Park.',150]
 ];
-const GROUND=58;
+const GROUND=58; // approx. ellipsoid height of street level in Cardiff (m)
 
 function start(token){
  Cesium.Ion.defaultAccessToken=token;
  const viewer=new Cesium.Viewer('map',{globe:false,animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false});
- const scene=viewer.scene;scene.skyAtmosphere.show=true;
- let tileset=null;
- Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:8,dynamicScreenSpaceError:false,foveatedScreenSpaceError:false}).then(t=>{tileset=t;scene.primitives.add(t)}).catch(e=>{alert('Could not load the 3D city. Check your token, and that "Google Photorealistic 3D Tiles" is in My Assets in Cesium ion.\n\n'+e)});
- const $=id=>document.getElementById(id),bar=$('bar');
+ viewer.scene.skyAtmosphere.show=true;
+ viewer.scene.screenSpaceCameraController.enableCollisionDetection=true;
+ Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:8,dynamicScreenSpaceError:false}).then(t=>{viewer.scene.primitives.add(t)}).catch(e=>{alert('Could not load the 3D city. Check your token, and that "Google Photorealistic 3D Tiles" is in My Assets in Cesium ion.\n\n'+e)});
 
- /* ---------- explore mode ---------- */
  const pos=l=>Cesium.Cartesian3.fromDegrees(l[4],l[3],GROUND+20);
  LM.forEach(l=>viewer.entities.add({id:l[0],position:pos(l),
   point:{pixelSize:9,color:Cesium.Color.fromCssColorString('#e0304a'),outlineColor:Cesium.Color.WHITE,outlineWidth:2,disableDepthTestDistance:Number.POSITIVE_INFINITY},
   label:{text:l[1],font:'600 14px system-ui',fillColor:Cesium.Color.WHITE,showBackground:true,backgroundColor:Cesium.Color.fromCssColorString('rgba(13,21,29,.85)'),backgroundPadding:new Cesium.Cartesian2(8,5),pixelOffset:new Cesium.Cartesian2(0,-18),disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,9000),scaleByDistance:new Cesium.NearFarScalar(500,1,8000,.7)}}));
+
  const fly=(l,dur=2.5)=>new Promise(res=>viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(pos(l),40),{offset:new Cesium.HeadingPitchRange(Cesium.Math.toRadians(l[7]),Cesium.Math.toRadians(-32),l[5]),duration:dur,complete:res,cancel:res}));
- function showInfo(l){$('ik').textContent=l[2];$('ih').textContent=l[1];$('ip').textContent=l[6];$('info').classList.add('on')}
- function focus(id){const l=LM.find(q=>q[0]==id);if(!l)return;
-  if(driving){spawnAt(l);return}
-  fly(l);showInfo(l);bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id==id))}
+ const $=id=>document.getElementById(id),bar=$('bar');
+ function focus(id){const l=LM.find(q=>q[0]==id);if(!l)return;fly(l);$('ik').textContent=l[2];$('ih').textContent=l[1];$('ip').textContent=l[6];$('info').classList.add('on');bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id==id))}
  LM.forEach(l=>{const b=document.createElement('button');b.textContent=l[1];b.dataset.id=l[0];b.onclick=()=>{touring=false;focus(l[0])};bar.append(b)});
  $('x').onclick=()=>$('info').classList.remove('on');
  const home=()=>viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(-3.176,51.452,2600),orientation:{heading:Cesium.Math.toRadians(345),pitch:Cesium.Math.toRadians(-35)},duration:3});
- ACT.home=()=>{touring=false;if(driving)setDrive(false);$('info').classList.remove('on');home()};
+ ACT.home=()=>{touring=false;$('info').classList.remove('on');home()};
  let touring=false;
- ACT.tour=async()=>{if(driving)setDrive(false);touring=!touring;$('tour').classList.toggle('on',touring);for(const l of LM){if(!touring)break;focus(l[0]);await fly(l,3.5);for(let i=0;i<40&&touring;i++){viewer.camera.rotate(Cesium.Cartesian3.normalize(pos(l),new Cesium.Cartesian3()),.006);await new Promise(r=>setTimeout(r,100))}}touring=false;$('tour').classList.remove('on')};
- new Cesium.ScreenSpaceEventHandler(scene.canvas).setInputAction(e=>{if(driving)return;const p=scene.pick(e.position);if(p&&p.id&&p.id.id&&LM.some(l=>l[0]==p.id.id))focus(p.id.id)},Cesium.ScreenSpaceEventType.LEFT_CLICK);
-
- /* ---------- the car ---------- */
- const car={lat:51.4813,lon:-3.1800,h:Cesium.Math.toRadians(270),v:0,alt:GROUND,vy:0,steer:0};
- const carPos=new Cesium.Cartesian3();let carQ=new Cesium.Quaternion();
- const updPose=()=>{Cesium.Cartesian3.fromRadians(car.lon,car.lat,car.alt,undefined,carPos);carQ=Cesium.Transforms.headingPitchRollQuaternion(carPos,new Cesium.HeadingPitchRoll(car.h-Math.PI/2,0,0))};
- car.lat=Cesium.Math.toRadians(car.lat);car.lon=Cesium.Math.toRadians(car.lon);updPose();
- const Q=new Cesium.CallbackProperty(()=>carQ,false);
- const part=(dim,off,col)=>viewer.entities.add({show:false,position:new Cesium.CallbackProperty(()=>{const m=Cesium.Transforms.eastNorthUpToFixedFrame(carPos);const o=new Cesium.Cartesian3(Math.sin(car.h)*off[0]+Math.cos(car.h)*off[1],Math.cos(car.h)*off[0]-Math.sin(car.h)*off[1],off[2]);return Cesium.Matrix4.multiplyByPoint(m,o,new Cesium.Cartesian3())},false),orientation:Q,box:{dimensions:new Cesium.Cartesian3(...dim),material:Cesium.Color.fromCssColorString(col)}});
- // off = [forward, right, up] metres; dim = [length, width, height]
- const parts=[part([4.4,1.9,.75],[0,0,.75],'#d0182c'),part([2.3,1.7,.6],[-.25,0,1.4],'#1b242c'),part([.3,1.6,.25],[2.1,0,.85],'#fff6c8'),part([.25,1.7,.2],[-2.15,0,.9],'#ff2a2a'),
-  ...[[1.35,.95],[1.35,-.95],[-1.35,.95],[-1.35,-.95]].map(w=>part([.7,.25,.7],[w[0],w[1],.35],'#111'))];
-
- const keys={};let driving=false,found=new Set();
- try{found=new Set(JSON.parse(localStorage.getItem('cardiffFound')||'[]'))}catch(e){}
- const updFound=()=>{$('found').innerHTML='Landmarks found <b>'+found.size+'/'+LM.length+'</b>'};updFound();
- function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,2200)}
- const carto=new Cesium.Cartographic();
- function ground(lat,lon){if(!scene.sampleHeightSupported)return undefined;carto.longitude=lon;carto.latitude=lat;carto.height=0;return scene.sampleHeight(carto,parts)}
- async function dropCar(){const c=new Cesium.Cartographic(car.lon,car.lat,0);try{if(tileset){const r=await scene.sampleHeightMostDetailed([c],parts);if(r[0]&&r[0].height!==undefined){car.alt=r[0].height;car.vy=0;updPose();return}}}catch(e){}car.alt=GROUND;updPose()}
- async function spawnAt(l){car.lat=Cesium.Math.toRadians(l[8]);car.lon=Cesium.Math.toRadians(l[9]);car.h=Cesium.Math.toRadians(l[10]);car.v=0;car.alt=GROUND+3;updPose();toast(l[1]);await dropCar()}
- function setDrive(on){driving=on;document.body.classList.toggle('drive',on);$('drive').classList.toggle('on',on);$('drive').textContent=on?'Exit car':'🚗 Drive';
-  $('hud').style.display=on?'flex':'none';$('pads').style.display=on?'flex':'none';$('info').classList.remove('on');
-  parts.forEach(p=>p.show=on);viewer.entities.values.forEach(e=>{if(e.label)e.label.show=!on});
-  scene.screenSpaceCameraController.enableInputs=!on;
-  if(tileset)tileset.maximumScreenSpaceError=on?3:8;
-  if(on){touring=false;spawnAt(LM[0]);camH=car.h}else{car.v=0;viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY)}}
- ACT.drive=()=>setDrive(!driving);
- $('unstick').onclick=()=>{car.alt+=6;car.vy=0;dropCar()};
- addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(driving&&e.key.startsWith('Arrow'))e.preventDefault()});
- addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
- [['kl','left'],['kr','right'],['kg','gas'],['kb','brake']].forEach(([id,k])=>{const b=$(id);
-  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys['pad'+k]=true;b.classList.add('dn')});
-  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,()=>{keys['pad'+k]=false;b.classList.remove('dn')}))});
- const R=6378137;let camH=0,last=performance.now();
- const CAMS=[['High',-32,42],['Overhead',-62,120],['Close',-13,17]];let cami=0;
- $('camb').onclick=()=>{cami=(cami+1)%CAMS.length;$('camb').textContent='Camera: '+CAMS[cami][0]};
- scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(!driving)return;
-  const gas=keys.padgas||keys.arrowup||keys.w,brk=keys.padbrake||keys.arrowdown||keys.s||keys[' '],lft=keys.padleft||keys.arrowleft||keys.a,rgt=keys.padright||keys.arrowright||keys.d;
-  if(gas)car.v+=(car.v<0?14:7)*dt;
-  if(brk)car.v-=(car.v>0?14:5)*dt;
-  if(!gas&&!brk)car.v*=Math.pow(.6,dt);
-  car.v=Math.max(-9,Math.min(31,car.v));if(Math.abs(car.v)<.05&&!gas&&!brk)car.v=0;
-  const st=(rgt?1:0)-(lft?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*8);
-  car.h+=car.steer*dt*Math.min(1.6,Math.abs(car.v)/5)*Math.sign(car.v||1)*(1-Math.min(.5,Math.abs(car.v)/60));
-  const d=car.v*dt,nlat=car.lat+Math.cos(car.h)*d/R,nlon=car.lon+Math.sin(car.h)*d/(R*Math.cos(car.lat));
-  const gh=ground(nlat,nlon);
-  if(gh!==undefined&&gh>car.alt+1.6&&d!==0){car.v=-car.v*.3;toast('Bump!')}// wall or building
-  else{car.lat=nlat;car.lon=nlon;
-   if(gh!==undefined){if(gh>=car.alt-.4){car.alt+=(gh-car.alt)*Math.min(1,dt*12);car.vy=0}else{car.vy-=9.8*dt;car.alt+=car.vy*dt;if(car.alt<gh){car.alt=gh;car.vy=0}}}}
-  updPose();
-  const mph=Math.round(Math.abs(car.v)*2.237);$('spd').innerHTML=mph+' <small>mph</small>';
-  LM.forEach(l=>{if(found.has(l[0]))return;const dl=(Cesium.Math.toRadians(l[3])-car.lat)*R,dn=(Cesium.Math.toRadians(l[4])-car.lon)*R*Math.cos(car.lat);if(Math.hypot(dl,dn)<90){found.add(l[0]);try{localStorage.setItem('cardiffFound',JSON.stringify([...found]))}catch(e){}updFound();toast('Found: '+l[1]+(found.size==LM.length?' — all landmarks found!':''));showInfo(l);setTimeout(()=>$('info').classList.remove('on'),4000)}});
-  let dh=car.h-camH;while(dh>Math.PI)dh-=2*Math.PI;while(dh<-Math.PI)dh+=2*Math.PI;camH+=dh*Math.min(1,dt*4);
-  const cm=CAMS[cami];viewer.camera.lookAt(carPos,new Cesium.HeadingPitchRange(camH,Cesium.Math.toRadians(cm[1]),cm[2]+Math.abs(car.v)*(cami==2?.25:.6)))});
-
+ ACT.tour=async()=>{touring=!touring;$('tour').classList.toggle('on',touring);for(const l of LM){if(!touring)break;focus(l[0]);await fly(l,3.5);for(let i=0;i<40&&touring;i++){viewer.camera.rotate(Cesium.Cartesian3.normalize(pos(l),new Cesium.Cartesian3()),.006);await new Promise(r=>setTimeout(r,100))}}touring=false;$('tour').classList.remove('on')};
+ new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas).setInputAction(e=>{const p=viewer.scene.pick(e.position);if(p&&p.id&&p.id.id)focus(p.id.id)},Cesium.ScreenSpaceEventType.LEFT_CLICK);
  viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(-3.20,51.40,9000),orientation:{heading:Cesium.Math.toRadians(10),pitch:Cesium.Math.toRadians(-30)}});
  setTimeout(home,800);
 }
