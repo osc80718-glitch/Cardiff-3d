@@ -124,6 +124,7 @@ function start(token){
   const EPS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
   let j=null,why='';
   try{const c=sessionStorage.getItem('cardiffRoads');if(c)j=JSON.parse(c)}catch(e){}
+  if(!j){try{setSt('Loading streets…');const r=await fetch('roads.json?'+Date.now());if(r.ok){const t=await r.json();if(t.elements&&t.elements.length)j=t}}catch(e){}}
   if(!j){// fetch in small tiles so each request is quick
    const S=51.458,Wl=-3.198,N=51.494,E=-3.152,ny=3,nx=3,tiles=[];for(let iy=0;iy<ny;iy++)for(let ix=0;ix<nx;ix++)tiles.push([S+(N-S)*iy/ny,Wl+(E-Wl)*ix/nx,S+(N-S)*(iy+1)/ny,Wl+(E-Wl)*(ix+1)/nx].map(v=>v.toFixed(5)).join(','));
    // centre tiles first
