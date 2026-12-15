@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Cardiff in 3D</title>
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/Cesium.js"></script>
+<link href="https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+<style>
+:root{--ui:rgba(13,21,29,.86);--ink:#f3f5f7;--mute:#b4bfc9;--red:#e0304a}
+*{box-sizing:border-box}
+html,body,#map{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1527;font:15px/1.45 system-ui,-apple-system,sans-serif;color:var(--ink)}
+button,input{font:600 14px system-ui,-apple-system,sans-serif}
+button{color:var(--ink);background:var(--ui);border:1px solid rgba(255,255,255,.18);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+button.on{background:var(--red);border-color:var(--red)}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:5}
+#top .t{background:var(--ui);border-radius:14px;padding:8px 12px;flex:1;max-width:400px}
+#top h1{margin:0;font-size:22px;line-height:1.1}#top h1 b{color:var(--red)}
+#top p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+#top button{pointer-events:auto}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px;display:flex;gap:8px;overflow-x:auto;z-index:5;scrollbar-width:none}
+#bar::-webkit-scrollbar{display:none}#bar button{flex:none}
+#info{position:fixed;left:10px;right:10px;bottom:70px;max-width:440px;margin:0 auto;background:var(--ui);border-radius:18px;padding:14px 16px;z-index:6;display:none}
+#info.on{display:block}#info .k{font-size:13px;color:#ff8597;font-weight:600}#info h2{margin:2px 40px 0 0;font-size:22px;line-height:1.15}#info p{margin:8px 0 0;color:#dfe6ec}
+#info .x{position:absolute;top:6px;right:6px;width:44px;padding:0;background:none;border:0;font-size:22px}
+#gate{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:#0b1527;padding:20px}
+#gate div{max-width:420px;background:#14202c;border-radius:18px;padding:20px}
+#gate h2{margin:0 0 6px}#gate p{color:var(--mute);margin:0 0 12px}
+#gate input{width:100%;min-height:44px;border-radius:10px;border:1px solid #3a4a5a;background:#0b1527;color:var(--ink);padding:0 12px;font-size:16px;margin-bottom:10px}
+.cesium-viewer-bottom{bottom:64px!important}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="top"><div class="t"><h1>Cardiff <b>in 3D</b></h1><p>Drag to move, pinch to zoom, two fingers to tilt and turn. Tap a landmark to fly there.</p></div>
+<button id="tour">Tour</button><button id="home">Overview</button></div>
+<div id="info"><button class="x" id="x" aria-label="Close">×</button><div class="k" id="ik"></div><h2 id="ih"></h2><p id="ip"></p></div>
+<div id="bar"></div>
+<div id="gate"><div><h2>Add your Cesium ion token</h2><p>Paste the access token from your Cesium ion account. It's saved only in this browser, so you only need to do this once.</p><input id="tok" placeholder="Paste token here" autocomplete="off"><button id="go" style="width:100%">Open Cardiff</button></div></div>
+<script>
+// Optional: paste your token between the quotes to skip the token screen.
+const TOKEN = "";
+
+const LM=[
+ ['castle','Cardiff Castle','Castle · city centre',51.4822,-3.1812,330,'Two thousand years on one site: a Roman fort, a Norman keep on its moated mound, and a Victorian Gothic mansion for the Marquesses of Bute.',200],
+ ['stadium','Principality Stadium','National stadium',51.4782,-3.1826,420,'Wales\'s national stadium on the bank of the Taff, opened in 1999, with a retractable roof and four huge white masts.',20],
+ ['cityhall','City Hall','Civic centre · Cathays Park',51.4862,-3.1786,330,'Edwardian Portland stone civic palace opened in 1906, with a Welsh dragon on its dome and a tall clock tower.',200],
+ ['museum','National Museum Cardiff','Museum · Cathays Park',51.4859,-3.1770,300,'Art, natural history and geology under one dome, including a celebrated collection of Impressionist paintings.',180],
+ ['market','Cardiff Market','Victorian indoor market',51.4800,-3.1795,260,'Victorian market opened in 1891 under a big glass roof, between St Mary Street and Trinity Street.',90],
+ ['stdavids','St David\'s','Shopping centre',51.4800,-3.1750,380,'The main shopping centre: a long glass-roofed mall from Queen Street towards The Hayes.',160],
+ ['station','Cardiff Central','Railway station',51.4760,-3.1792,350,'The main railway station, with a 1930s stone frontage facing Central Square.',0],
+ ['bute','Bute Park','Park · river walk',51.4880,-3.1870,600,'About 130 acres of former castle grounds running north along the River Taff.',160],
+ ['wmc','Wales Millennium Centre','Arts centre · Cardiff Bay',51.4650,-3.1635,380,'Home of opera, dance and theatre in Wales since 2004, under a bronze-coloured steel shell cut with giant lettering.',200],
+ ['senedd','The Senedd','Welsh Parliament',51.4641,-3.1617,320,'Richard Rogers\' glass and cedar parliament building, opened in 2006.',220],
+ ['pierhead','Pierhead Building','Victorian landmark · Cardiff Bay',51.4638,-3.1627,280,'Red terracotta building of 1897 for the Bute Dock Company, nicknamed "Baby Big Ben".',220],
+ ['norwegian','Norwegian Church','Arts centre · Cardiff Bay',51.4614,-3.1640,260,'White wooden church first built in 1868 for Scandinavian sailors; Roald Dahl was christened here.',30],
+ ['barrage','Cardiff Bay Barrage','Barrage and locks',51.4500,-3.1630,1100,'Finished in 1999, it turned tidal mudflats into a 500-acre freshwater lake.',330],
+ ['roath','Roath Park Lake','Park · lighthouse memorial',51.4995,-3.1715,600,'Victorian boating lake with a lighthouse memorial to Scott\'s Terra Nova expedition, which sailed from Cardiff in 1910.',200],
+ ['llandaff','Llandaff Cathedral','Cathedral · Llandaff',51.4960,-3.2180,380,'Medieval cathedral with a tall spire; inside, a concrete arch carries Epstein\'s aluminium Christ in Majesty.',120],
+ ['sophia','Sophia Gardens','Cricket ground',51.4870,-3.1920,450,'Home of Glamorgan County Cricket Club, across the Taff from Bute Park.',150]
+];
+const GROUND=58; // approx. ellipsoid height of street level in Cardiff (m)
+
+function start(token){
+ Cesium.Ion.defaultAccessToken=token;
+ const viewer=new Cesium.Viewer('map',{globe:false,animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false});
+ viewer.scene.skyAtmosphere.show=true;
+ viewer.scene.screenSpaceCameraController.enableCollisionDetection=true;
+ Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:8}).then(t=>{viewer.scene.primitives.add(t)}).catch(e=>{alert('Could not load the 3D city. Check your token, and that "Google Photorealistic 3D Tiles" is in My Assets in Cesium ion.\n\n'+e)});
+
+ const pos=l=>Cesium.Cartesian3.fromDegrees(l[4],l[3],GROUND+20);
+ LM.forEach(l=>viewer.entities.add({id:l[0],position:pos(l),
+  point:{pixelSize:9,color:Cesium.Color.fromCssColorString('#e0304a'),outlineColor:Cesium.Color.WHITE,outlineWidth:2,disableDepthTestDistance:Number.POSITIVE_INFINITY},
+  label:{text:l[1],font:'600 14px system-ui',fillColor:Cesium.Color.WHITE,showBackground:true,backgroundColor:Cesium.Color.fromCssColorString('rgba(13,21,29,.85)'),backgroundPadding:new Cesium.Cartesian2(8,5),pixelOffset:new Cesium.Cartesian2(0,-18),disableDepthTestDistance:Number.POSITIVE_INFINITY,distanceDisplayCondition:new Cesium.DistanceDisplayCondition(0,9000),scaleByDistance:new Cesium.NearFarScalar(500,1,8000,.7)}}));
+
+ const fly=(l,dur=2.5)=>new Promise(res=>viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(pos(l),40),{offset:new Cesium.HeadingPitchRange(Cesium.Math.toRadians(l[7]),Cesium.Math.toRadians(-32),l[5]),duration:dur,complete:res,cancel:res}));
+ const $=id=>document.getElementById(id),bar=$('bar');
+ function focus(id){const l=LM.find(q=>q[0]==id);if(!l)return;fly(l);$('ik').textContent=l[2];$('ih').textContent=l[1];$('ip').textContent=l[6];$('info').classList.add('on');bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id==id))}
+ LM.forEach(l=>{const b=document.createElement('button');b.textContent=l[1];b.dataset.id=l[0];b.onclick=()=>{touring=false;focus(l[0])};bar.append(b)});
+ $('x').onclick=()=>$('info').classList.remove('on');
+ const home=()=>viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(-3.176,51.452,2600),orientation:{heading:Cesium.Math.toRadians(345),pitch:Cesium.Math.toRadians(-35)},duration:3});
+ $('home').onclick=()=>{touring=false;$('info').classList.remove('on');home()};
+ let touring=false;
+ $('tour').onclick=async()=>{touring=!touring;$('tour').classList.toggle('on',touring);for(const l of LM){if(!touring)break;focus(l[0]);await fly(l,3.5);for(let i=0;i<40&&touring;i++){viewer.camera.rotate(Cesium.Cartesian3.normalize(pos(l),new Cesium.Cartesian3()),.006);await new Promise(r=>setTimeout(r,100))}}touring=false;$('tour').classList.remove('on')};
+ new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas).setInputAction(e=>{const p=viewer.scene.pick(e.position);if(p&&p.id&&p.id.id)focus(p.id.id)},Cesium.ScreenSpaceEventType.LEFT_CLICK);
+ viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(-3.20,51.40,9000),orientation:{heading:Cesium.Math.toRadians(10),pitch:Cesium.Math.toRadians(-30)}});
+ setTimeout(home,800);
+}
+let saved='';try{saved=localStorage.getItem('cesiumToken')||''}catch(e){}
+const tk=TOKEN||saved;
+if(tk){document.getElementById('gate').remove();start(tk)}
+else document.getElementById('go').onclick=()=>{const v=document.getElementById('tok').value.trim();if(!v)return;try{localStorage.setItem('cesiumToken',v)}catch(e){}document.getElementById('gate').remove();start(v)};
+</script>
+</body>
+</html>
