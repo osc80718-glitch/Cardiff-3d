@@ -78,7 +78,7 @@ function start(token){
  const viewer=new Cesium.Viewer('map',{globe:false,animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false});
  const scene=viewer.scene;scene.skyAtmosphere.show=true;
  viewer.scene.screenSpaceCameraController.enableCollisionDetection=true;
- Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:8,dynamicScreenSpaceError:false}).then(t=>{viewer.scene.primitives.add(t)}).catch(e=>{alert('Could not load the 3D city. Check your token, and that "Google Photorealistic 3D Tiles" is in My Assets in Cesium ion.\n\n'+e)});
+ Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:10,cacheBytes:256*1024*1024,maximumCacheOverflowBytes:128*1024*1024}).then(t=>{viewer.scene.primitives.add(t)}).catch(e=>{alert('Could not load the 3D city. Check your token, and that "Google Photorealistic 3D Tiles" is in My Assets in Cesium ion.\n\n'+e)});
 
  const pos=l=>Cesium.Cartesian3.fromDegrees(l[4],l[3],GROUND+20);
  LM.forEach(l=>viewer.entities.add({id:l[0],position:pos(l),
@@ -136,7 +136,7 @@ function start(token){
   // pavements: people also walk along residential and shopping streets
   life.segs.forEach(sg=>{if(!sg.walk&&/residential|tertiary|secondary|living_street/.test(sg.hw)){const k=Math.ceil(sg.L/150);for(let i=0;i<k;i++)life.walkPool.push(sg)}});
   if(!life.roadPool.length){setSt('No streets found here.');life.busy=false;return}
-  const NC=Math.min(240,Math.round(life.roadPool.length*.55)),NP=Math.min(160,life.walkPool.length);
+  const mob=/iPhone|iPad|Android/.test(navigator.userAgent),NC=Math.min(mob?60:140,Math.round(life.roadPool.length*.55)),NP=Math.min(mob?24:60,life.walkPool.length);
   const cols=Object.keys(CAR_GLB),wts={white:3,black:3,silver:3,grey:3,blue:2,red:1.5,green:.6};const bag=[];cols.forEach(c=>{for(let i=0;i<wts[c]*2;i++)bag.push(c)});
   setSt('Adding '+NC+' cars and '+NP+' people…');
   for(let i=0;i<NC;i++){const a={walker:false,vMax:0,v:0};respawn(a);a.vMax=a.sg.v*(.8+Math.random()*.35);a.v=a.vMax;
@@ -155,7 +155,7 @@ function start(token){
   if(h<a.alt+1.2&&h>a.alt-15)a.alt=h}
  scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.1,(now-lastL)/1000);lastL=now;if(!life.loaded||!life.on)return;
   const camC=Cesium.Cartographic.fromCartesian(viewer.camera.positionWC),cxy=toXY(camC.longitude/RAD,camC.latitude/RAD),camH=camC.height-GROUND;
-  const all=life.cars.concat(life.people);let budget=8;
+  const all=life.cars.concat(life.people);let budget=3;
   // simple car following on the same segment
   const bySeg=new Map();life.cars.forEach(c=>{const k=c.sg;if(!bySeg.has(k))bySeg.set(k,[]);bySeg.get(k).push(c)});
   life.cars.forEach(c=>{let target=c.vMax;(bySeg.get(c.sg)||[]).forEach(o=>{if(o===c||o.dir!==c.dir)return;const gap=(o.s-c.s)*c.dir;if(gap>0&&gap<14)target=Math.min(target,Math.max(0,(gap-6)*1.2))});
