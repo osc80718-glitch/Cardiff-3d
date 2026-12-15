@@ -37,9 +37,9 @@ a.sv{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padd
 </head>
 <body>
 <div id="map"></div>
-<div id="top"><div class="t"><h1>Cardiff <b>in 3D</b></h1><p>Drag to move, pinch to zoom, two fingers to tilt and turn. Tap a landmark to fly there, or tap any spot for Street View. Flat town? Turn on 3D buildings.</p></div>
+<div id="top"><div class="t"><h1>Cardiff <b>in 3D</b></h1><p>Drag to move, pinch to zoom, two fingers to tilt and turn. Tap a landmark to fly there, or tap any spot for Street View.</p></div>
 </div>
-<div id="ctl"><button id="osm3d" type="button">3D buildings: off</button><button id="tour" type="button">Tour</button><button id="home" type="button">Overview</button></div>
+<div id="ctl"><button id="tour" type="button">Tour</button><button id="home" type="button">Overview</button></div>
 <div id="err"></div>
 <div id="info"><button class="x" id="x" aria-label="Close">×</button><div class="k" id="ik"></div><h2 id="ih"></h2><p id="ip"></p><a id="isv" class="sv" target="_blank" rel="noopener">👀 Street View here</a></div>
 <div id="svpop"><span>This spot</span><a id="svl" class="sv" target="_blank" rel="noopener">👀 Street View here</a><button id="svx" aria-label="Close">×</button></div>
@@ -48,7 +48,7 @@ a.sv{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padd
 <script>
 const showErr=m=>{const e=document.getElementById('err');e.style.display='block';e.textContent='Error: '+m+'\n(Screenshot this and send it to Claude.)'};
 addEventListener('error',e=>showErr(e.message+(e.lineno?' (line '+e.lineno+')':'')));
-const ACT={};['osm3d','tour','home'].forEach(id=>document.getElementById(id).addEventListener('click',e=>{e.preventDefault();if(ACT[id])ACT[id]()}));
+const ACT={};['tour','home'].forEach(id=>document.getElementById(id).addEventListener('click',e=>{e.preventDefault();if(ACT[id])ACT[id]()}));
 // Optional: paste your token between the quotes to skip the token screen.
 const TOKEN = "";
 
@@ -91,14 +91,6 @@ function start(token){
  LM.forEach(l=>{const b=document.createElement('button');b.textContent=l[1];b.dataset.id=l[0];b.onclick=()=>{touring=false;focus(l[0])};bar.append(b)});
  $('x').onclick=()=>$('info').classList.remove('on');
  const home=()=>viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(-3.176,51.452,2600),orientation:{heading:Cesium.Math.toRadians(345),pitch:Cesium.Math.toRadians(-35)},duration:3});
- let osmB=null,osmBusy=false;
- ACT.osm3d=async()=>{const b=$('osm3d');if(osmBusy)return;
-  if(!osmB){osmBusy=true;b.textContent='Loading…';
-   try{osmB=await Cesium.createOsmBuildingsAsync();osmB.style=new Cesium.Cesium3DTileStyle({color:"color('#ebe5d8')"});viewer.scene.primitives.add(osmB);osmB.show=true}
-   catch(e){osmBusy=false;b.textContent='3D buildings: off';showErr('Could not load the 3D buildings layer: '+(e.message||e));return}
-   osmBusy=false}
-  else osmB.show=!osmB.show;
-  b.textContent='3D buildings: '+(osmB.show?'on':'off');b.classList.toggle('on',osmB.show)};
  ACT.home=()=>{touring=false;$('info').classList.remove('on');home()};
  let touring=false;
  ACT.tour=async()=>{touring=!touring;$('tour').classList.toggle('on',touring);for(const l of LM){if(!touring)break;focus(l[0]);await fly(l,3.5);for(let i=0;i<40&&touring;i++){viewer.camera.rotate(Cesium.Cartesian3.normalize(pos(l),new Cesium.Cartesian3()),.006);await new Promise(r=>setTimeout(r,100))}}touring=false;$('tour').classList.remove('on')};
