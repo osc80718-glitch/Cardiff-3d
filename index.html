@@ -78,7 +78,7 @@ function start(token){
  const viewer=new Cesium.Viewer('map',{globe:false,animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false});
  const scene=viewer.scene;scene.skyAtmosphere.show=true;
  viewer.scene.screenSpaceCameraController.enableCollisionDetection=true;
- Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:10,cacheBytes:256*1024*1024,maximumCacheOverflowBytes:128*1024*1024}).then(t=>{viewer.scene.primitives.add(t)}).catch(e=>{alert('Could not load the 3D city. Check your token, and that "Google Photorealistic 3D Tiles" is in My Assets in Cesium ion.\n\n'+e)});
+ Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:10,cacheBytes:256*1024*1024,maximumCacheOverflowBytes:128*1024*1024,enablePick:true}).then(t=>{viewer.scene.primitives.add(t)}).catch(e=>{alert('Could not load the 3D city. Check your token, and that "Google Photorealistic 3D Tiles" is in My Assets in Cesium ion.\n\n'+e)});
 
  const pos=l=>Cesium.Cartesian3.fromDegrees(l[4],l[3],GROUND+20);
  LM.forEach(l=>viewer.entities.add({id:l[0],position:pos(l),
@@ -147,10 +147,10 @@ function start(token){
   const cols=Object.keys(CAR_GLB),wts={white:3,black:3,silver:3,grey:3,blue:2,red:1.5,green:.6};const bag=[];cols.forEach(c=>{for(let i=0;i<wts[c]*2;i++)bag.push(c)});
   setSt('Adding '+NC+' cars and '+NP+' people…');
   for(let i=0;i<NC;i++){const a={walker:false,vMax:0,v:0};respawn(a);a.vMax=a.sg.v*(.8+Math.random()*.35);a.v=a.vMax;
-   try{a.m=await Cesium.Model.fromGltfAsync({url:CAR_GLB[bag[Math.floor(Math.random()*bag.length)]],modelMatrix:Cesium.Matrix4.IDENTITY,shadows:Cesium.ShadowMode.DISABLED,minimumPixelSize:9,maximumScale:25});scene.primitives.add(a.m);life.cars.push(a)}catch(e){}}
+   try{a.m=await Cesium.Model.fromGltfAsync({heightReference:(Cesium.HeightReference.CLAMP_TO_3D_TILE!==undefined?Cesium.HeightReference.CLAMP_TO_3D_TILE:Cesium.HeightReference.CLAMP_TO_GROUND),scene:scene,url:CAR_GLB[bag[Math.floor(Math.random()*bag.length)]],modelMatrix:Cesium.Matrix4.IDENTITY,shadows:Cesium.ShadowMode.DISABLED,minimumPixelSize:9,maximumScale:25});scene.primitives.add(a.m);life.cars.push(a)}catch(e){}}
   let manOK=true;
   for(let i=0;i<NP&&manOK;i++){const a={walker:true,v:1.15+Math.random()*.4,side:Math.random()<.5?1:-1};respawn(a);
-   try{a.m=await Cesium.Model.fromGltfAsync({url:MAN_URL,modelMatrix:Cesium.Matrix4.IDENTITY,shadows:Cesium.ShadowMode.DISABLED});scene.primitives.add(a.m);
+   try{a.m=await Cesium.Model.fromGltfAsync({heightReference:(Cesium.HeightReference.CLAMP_TO_3D_TILE!==undefined?Cesium.HeightReference.CLAMP_TO_3D_TILE:Cesium.HeightReference.CLAMP_TO_GROUND),scene:scene,url:MAN_URL,modelMatrix:Cesium.Matrix4.IDENTITY,shadows:Cesium.ShadowMode.DISABLED});scene.primitives.add(a.m);
     a.m.readyEvent.addEventListener(()=>{a.m.activeAnimations.addAll({loop:Cesium.ModelAnimationLoop.REPEAT,multiplier:a.v/1.2,animationTime:undefined})});life.people.push(a)}catch(e){manOK=false}}
   life.loaded=true;life.busy=false;setSt('🚗 '+life.cars.length+' cars · 🚶 '+life.people.length+' people — tap here to zoom in');st.onclick=()=>{viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(-3.1795,51.4785,GROUND+170),orientation:{heading:Cesium.Math.toRadians(20),pitch:Cesium.Math.toRadians(-38)},duration:2.5});setTimeout(()=>setSt(''),2600)};showLife(life.on)}
  function showLife(on){life.on=on;$('traffic').classList.toggle('on',on);$('traffic').textContent=on?'Traffic: on':'Traffic: off';[...life.cars,...life.people].forEach(a=>a.m.show=on)}
@@ -174,13 +174,12 @@ function start(token){
    const d=Math.hypot(px-cxy[0],py-cxy[1]),far=a.walker?Math.max(700,camH*1.2):Math.max(2500,camH*2.5),vis=d<far;
    a.m.show=vis;if(!vis)return;
    if(!isFinite(px)||!isFinite(py)){respawn(a);return}a.px=px;a.py=py;a.d=d;
-   const ll=toLL(px,py);Cesium.Cartesian3.fromDegrees(ll[0],ll[1],(a.alt||GROUND+4)+(a.walker?0:.02),undefined,tmpP);
+   const ll=toLL(px,py);Cesium.Cartesian3.fromDegrees(ll[0],ll[1],GROUND,undefined,tmpP);
    const hd=Math.atan2(ddx,ddy);// compass heading
    tmpHPR.heading=hd-Math.PI/2;tmpHPR.pitch=0;tmpHPR.roll=0;
    a.m.modelMatrix=Cesium.Transforms.headingPitchRollToFixedFrame(tmpP,tmpHPR,Cesium.Ellipsoid.WGS84,undefined,tmpM)});
  });
- setInterval(()=>{if(!life.loaded||!life.on)return;const now=performance.now();let n=0;
-  for(const a of life.cars.concat(life.people)){if(n>=3)break;if(!a.m.show||a.px===undefined)continue;if(a.ok&&now-(a.ts||0)<(a.walker?1500:900))continue;a.ts=now;n++;sampleAlt(a,a.px,a.py)}},250);
+
  life.on=false;$('traffic').textContent='Traffic: off';
 
  viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(-3.20,51.40,9000),orientation:{heading:Cesium.Math.toRadians(10),pitch:Cesium.Math.toRadians(-30)}});
