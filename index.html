@@ -124,11 +124,17 @@ function start(token){
   const EPS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
   let j=null,why='';
   try{const c=sessionStorage.getItem('cardiffRoads');if(c)j=JSON.parse(c)}catch(e){}
-  for(let k=0;k<EPS.length&&!j;k++){setSt('Loading streets… (server '+(k+1)+' of '+EPS.length+')');
-   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),30000);
-   try{const r=await fetch(EPS[k]+'?data='+encodeURIComponent(q),{signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.json();if(!t.elements||!t.elements.length)throw new Error('empty');j=t}
-   catch(e){why=e.name=='AbortError'?'timed out':(e.message||String(e))}finally{clearTimeout(to)}}
-  if(!j){life.busy=false;setSt('Couldn\'t load the streets ('+why+'). Tap Traffic to try again.');return}
+  if(!j){// fetch in small tiles so each request is quick
+   const S=51.458,Wl=-3.198,N=51.494,E=-3.152,ny=3,nx=3,tiles=[];for(let iy=0;iy<ny;iy++)for(let ix=0;ix<nx;ix++)tiles.push([S+(N-S)*iy/ny,Wl+(E-Wl)*ix/nx,S+(N-S)*(iy+1)/ny,Wl+(E-Wl)*(ix+1)/nx].map(v=>v.toFixed(5)).join(','));
+   // centre tiles first
+   tiles.sort((p,q)=>{const c=t=>{const v=t.split(',').map(Number);return Math.hypot((v[0]+v[2])/2-51.479,((v[1]+v[3])/2+3.178)*.62)};return c(p)-c(q)});
+   const seen=new Set(),els=[];let got=0;
+   for(let ti=0;ti<tiles.length;ti++){const tq=q.split(bb).join(tiles[ti]).replace('timeout:25','timeout:20');let ok=false;
+    for(let k=0;k<EPS.length&&!ok;k++){setSt('Loading streets… part '+(ti+1)+' of '+tiles.length);const ac=new AbortController(),to=setTimeout(()=>ac.abort(),25000);
+     try{const r=await fetch(EPS[(k+ti)%EPS.length]+'?data='+encodeURIComponent(tq),{signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.json();(t.elements||[]).forEach(w=>{if(!seen.has(w.id)){seen.add(w.id);els.push(w)}});ok=true;got++}
+     catch(e){why=e.name=='AbortError'?'timed out':(e.message||String(e))}finally{clearTimeout(to)}}}
+   if(got)j={elements:els}}
+  if(!j||!j.elements.length){life.busy=false;setSt('Couldn\'t load the streets ('+why+'). Tap Traffic to try again.');return}
   try{sessionStorage.setItem('cardiffRoads',JSON.stringify(j))}catch(e){}
   j.elements.forEach(w=>{if(w.type!='way'||!w.geometry||w.geometry.length<2||!w.nodes)return;const walk=w.tags.highway=='pedestrian';const sg=prep(w,walk);if(sg.L<8)return;life.segs.push(sg);
    sg.nodes.forEach((n,i)=>{if(!life.byNode.has(n))life.byNode.set(n,[]);life.byNode.get(n).push([sg,i])})});
