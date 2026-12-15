@@ -39,7 +39,7 @@ button.on{background:var(--red);border-color:var(--red)}
 <div id="map"></div>
 <div id="top"><div class="t"><h1>Cardiff <b>in 3D</b></h1><p>Drag to move, pinch to zoom, two fingers to tilt and turn. Tap a landmark to fly there.</p></div>
 </div>
-<div id="ctl"><button id="traffic" type="button">Traffic: on</button><button id="tour" type="button">Tour</button><button id="home" type="button">Overview</button></div>
+<div id="ctl"><button id="traffic" type="button">Traffic: off</button><button id="tour" type="button">Tour</button><button id="home" type="button">Overview</button></div>
 <div id="err"></div>
 <div id="lifeStatus"></div>
 <div id="osm">Roads © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · People model © Cesium, CC BY 4.0</div>
@@ -181,7 +181,7 @@ function start(token){
  });
  setInterval(()=>{if(!life.loaded||!life.on)return;const now=performance.now();let n=0;
   for(const a of life.cars.concat(life.people)){if(n>=3)break;if(!a.m.show||a.px===undefined)continue;if(a.ok&&now-(a.ts||0)<(a.walker?1500:900))continue;a.ts=now;n++;sampleAlt(a,a.px,a.py)}},250);
- setTimeout(loadLife,4000);
+ life.on=false;$('traffic').textContent='Traffic: off';
 
  viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(-3.20,51.40,9000),orientation:{heading:Cesium.Math.toRadians(10),pitch:Cesium.Math.toRadians(-30)}});
  setTimeout(home,800);
