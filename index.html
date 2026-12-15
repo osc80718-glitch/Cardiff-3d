@@ -17,7 +17,10 @@ button.on{background:var(--red);border-color:var(--red)}
 #top .t{background:var(--ui);border-radius:14px;padding:8px 12px;flex:1;max-width:400px}
 #top h1{margin:0;font-size:22px;line-height:1.1}#top h1 b{color:var(--red)}
 #top p{margin:2px 0 0;font-size:13px;color:var(--mute)}
-#top .bt{display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#top{right:120px}
+#ctl{position:fixed;top:10px;right:10px;z-index:50;display:flex;flex-direction:column;gap:6px}
+#ctl button,#bar button,#pads button,#hud button{touch-action:manipulation;position:relative;z-index:50}
+#err{position:fixed;left:10px;right:10px;top:50%;z-index:60;background:#b3182b;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:10px;display:flex;gap:8px;overflow-x:auto;z-index:5;scrollbar-width:none}
 #bar::-webkit-scrollbar{display:none}#bar button{flex:none}
 #info{position:fixed;left:10px;right:10px;bottom:70px;max-width:440px;margin:0 auto;background:var(--ui);border-radius:18px;padding:14px 16px;z-index:6;display:none}
@@ -45,7 +48,9 @@ body.drive #top p{display:none}
 <body>
 <div id="map"></div>
 <div id="top"><div class="t"><h1>Cardiff <b>in 3D</b></h1><p>Drag to move, pinch to zoom, two fingers to tilt and turn. Tap a landmark to fly there.</p></div>
-<div class="bt"><button id="drive">🚗 Drive</button><button id="tour">Tour</button><button id="home">Overview</button></div></div>
+</div>
+<div id="ctl"><button id="drive" type="button">🚗 Drive</button><button id="tour" type="button">Tour</button><button id="home" type="button">Overview</button></div>
+<div id="err"></div>
 <div id="hud"><div class="p"><div id="spd">0 <small>mph</small></div></div><div class="p" id="found">Landmarks found <b>0/16</b></div><button id="unstick" style="pointer-events:auto">Unstick</button></div>
 <div id="pads"><div class="g"><button id="kl" aria-label="Steer left">◀</button><button id="kr" aria-label="Steer right">▶</button></div><div class="g"><button id="kb" aria-label="Brake and reverse">▼</button><button id="kg" aria-label="Accelerate">▲</button></div></div>
 <div id="toast"></div>
@@ -53,6 +58,10 @@ body.drive #top p{display:none}
 <div id="bar"></div>
 <div id="gate"><div><h2>Add your Cesium ion token</h2><p>Paste the access token from your Cesium ion account. It's saved only in this browser, so you only need to do this once.</p><input id="tok" placeholder="Paste token here" autocomplete="off"><button id="go" style="width:100%">Open Cardiff</button></div></div>
 <script>
+const showErr=m=>{const e=document.getElementById('err');e.style.display='block';e.textContent='Error: '+m+'\n(Screenshot this and send it to Claude.)'};
+addEventListener('error',e=>showErr(e.message+(e.lineno?' (line '+e.lineno+')':'')));
+addEventListener('unhandledrejection',e=>showErr(String(e.reason&&e.reason.message||e.reason)));
+const ACT={};['drive','tour','home'].forEach(id=>{const b=document.getElementById(id);const f=e=>{e.preventDefault();e.stopPropagation();if(ACT[id])ACT[id]();else showErr('The map has not finished starting yet. Wait a few seconds and try again.')};b.addEventListener('click',f)});
 const TOKEN = "";
 // id, name, kind, lat, lon, view range, description, view heading, spawn lat, spawn lon, spawn heading (deg from north)
 const LM=[
@@ -96,9 +105,9 @@ function start(token){
  LM.forEach(l=>{const b=document.createElement('button');b.textContent=l[1];b.dataset.id=l[0];b.onclick=()=>{touring=false;focus(l[0])};bar.append(b)});
  $('x').onclick=()=>$('info').classList.remove('on');
  const home=()=>viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(-3.176,51.452,2600),orientation:{heading:Cesium.Math.toRadians(345),pitch:Cesium.Math.toRadians(-35)},duration:3});
- $('home').onclick=()=>{touring=false;if(driving)setDrive(false);$('info').classList.remove('on');home()};
+ ACT.home=()=>{touring=false;if(driving)setDrive(false);$('info').classList.remove('on');home()};
  let touring=false;
- $('tour').onclick=async()=>{if(driving)setDrive(false);touring=!touring;$('tour').classList.toggle('on',touring);for(const l of LM){if(!touring)break;focus(l[0]);await fly(l,3.5);for(let i=0;i<40&&touring;i++){viewer.camera.rotate(Cesium.Cartesian3.normalize(pos(l),new Cesium.Cartesian3()),.006);await new Promise(r=>setTimeout(r,100))}}touring=false;$('tour').classList.remove('on')};
+ ACT.tour=async()=>{if(driving)setDrive(false);touring=!touring;$('tour').classList.toggle('on',touring);for(const l of LM){if(!touring)break;focus(l[0]);await fly(l,3.5);for(let i=0;i<40&&touring;i++){viewer.camera.rotate(Cesium.Cartesian3.normalize(pos(l),new Cesium.Cartesian3()),.006);await new Promise(r=>setTimeout(r,100))}}touring=false;$('tour').classList.remove('on')};
  new Cesium.ScreenSpaceEventHandler(scene.canvas).setInputAction(e=>{if(driving)return;const p=scene.pick(e.position);if(p&&p.id&&p.id.id&&LM.some(l=>l[0]==p.id.id))focus(p.id.id)},Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
  /* ---------- the car ---------- */
@@ -125,7 +134,7 @@ function start(token){
   parts.forEach(p=>p.show=on);viewer.entities.values.forEach(e=>{if(e.label)e.label.show=!on});
   scene.screenSpaceCameraController.enableInputs=!on;
   if(on){touring=false;spawnAt(LM[0]);camH=car.h}else{car.v=0;viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY)}}
- $('drive').onclick=()=>setDrive(!driving);
+ ACT.drive=()=>setDrive(!driving);
  $('unstick').onclick=()=>{car.alt+=6;car.vy=0;dropCar()};
  addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(driving&&e.key.startsWith('Arrow'))e.preventDefault()});
  addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
