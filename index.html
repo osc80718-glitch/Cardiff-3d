@@ -143,7 +143,7 @@ function start(token){
   // pavements: people also walk along residential and shopping streets
   life.segs.forEach(sg=>{if(!sg.walk&&/residential|tertiary|secondary|living_street/.test(sg.hw)){const k=Math.ceil(sg.L/150);for(let i=0;i<k;i++)life.walkPool.push(sg)}});
   if(!life.roadPool.length){setSt('No streets found here.');life.busy=false;return}
-  const mob=/iPhone|iPad|Android/.test(navigator.userAgent),NC=Math.min(mob?60:140,Math.round(life.roadPool.length*.55)),NP=Math.min(mob?24:60,life.walkPool.length);
+  const mob=/iPhone|iPad|Android/.test(navigator.userAgent),NC=Math.min(mob?40:120,Math.round(life.roadPool.length*.55)),NP=Math.min(mob?12:50,life.walkPool.length);
   const cols=Object.keys(CAR_GLB),wts={white:3,black:3,silver:3,grey:3,blue:2,red:1.5,green:.6};const bag=[];cols.forEach(c=>{for(let i=0;i<wts[c]*2;i++)bag.push(c)});
   setSt('Adding '+NC+' cars and '+NP+' people…');
   for(let i=0;i<NC;i++){const a={walker:false,vMax:0,v:0};respawn(a);a.vMax=a.sg.v*(.8+Math.random()*.35);a.v=a.vMax;
@@ -162,7 +162,7 @@ function start(token){
   if(h<a.alt+1.2&&h>a.alt-15)a.alt=h}
  scene.preRender.addEventListener(()=>{const now=performance.now(),dt=Math.min(.1,(now-lastL)/1000);lastL=now;if(!life.loaded||!life.on)return;
   const camC=Cesium.Cartographic.fromCartesian(viewer.camera.positionWC),cxy=toXY(camC.longitude/RAD,camC.latitude/RAD),camH=camC.height-GROUND;
-  const all=life.cars.concat(life.people);let budget=3;
+  const all=life.cars.concat(life.people);
   // simple car following on the same segment
   const bySeg=new Map();life.cars.forEach(c=>{const k=c.sg;if(!bySeg.has(k))bySeg.set(k,[]);bySeg.get(k).push(c)});
   life.cars.forEach(c=>{let target=c.vMax;(bySeg.get(c.sg)||[]).forEach(o=>{if(o===c||o.dir!==c.dir)return;const gap=(o.s-c.s)*c.dir;if(gap>0&&gap<14)target=Math.min(target,Math.max(0,(gap-6)*1.2))});
@@ -173,12 +173,14 @@ function start(token){
    const px=x-ddy*off*(a.walker?1:1),py=y+ddx*off*(a.walker?1:1);
    const d=Math.hypot(px-cxy[0],py-cxy[1]),far=a.walker?Math.max(700,camH*1.2):Math.max(2500,camH*2.5),vis=d<far;
    a.m.show=vis;if(!vis)return;
-   if(budget>0&&(!a.ok||now-(a.ts||0)>(a.walker?600:350))&&d<Math.max(900,camH*1.5)){budget--;a.ts=now;sampleAlt(a,px,py)}
+   if(!isFinite(px)||!isFinite(py)){respawn(a);return}a.px=px;a.py=py;a.d=d;
    const ll=toLL(px,py);Cesium.Cartesian3.fromDegrees(ll[0],ll[1],(a.alt||GROUND+4)+(a.walker?0:.02),undefined,tmpP);
    const hd=Math.atan2(ddx,ddy);// compass heading
    tmpHPR.heading=hd-Math.PI/2;tmpHPR.pitch=0;tmpHPR.roll=0;
    a.m.modelMatrix=Cesium.Transforms.headingPitchRollToFixedFrame(tmpP,tmpHPR,Cesium.Ellipsoid.WGS84,undefined,tmpM)});
  });
+ setInterval(()=>{if(!life.loaded||!life.on)return;const now=performance.now();let n=0;
+  for(const a of life.cars.concat(life.people)){if(n>=3)break;if(!a.m.show||a.px===undefined)continue;if(a.ok&&now-(a.ts||0)<(a.walker?1500:900))continue;a.ts=now;n++;sampleAlt(a,a.px,a.py)}},250);
  setTimeout(loadLife,4000);
 
  viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(-3.20,51.40,9000),orientation:{heading:Cesium.Math.toRadians(10),pitch:Cesium.Math.toRadians(-30)}});
