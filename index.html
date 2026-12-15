@@ -76,7 +76,7 @@ const GROUND=58; // approx. ellipsoid height of street level in Cardiff (m)
 function start(token){
  Cesium.Ion.defaultAccessToken=token;
  const viewer=new Cesium.Viewer('map',{globe:false,animation:false,timeline:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false});
- viewer.scene.skyAtmosphere.show=true;
+ const scene=viewer.scene;scene.skyAtmosphere.show=true;
  viewer.scene.screenSpaceCameraController.enableCollisionDetection=true;
  Cesium.Cesium3DTileset.fromIonAssetId(2275207,{maximumScreenSpaceError:8,dynamicScreenSpaceError:false}).then(t=>{viewer.scene.primitives.add(t)}).catch(e=>{alert('Could not load the 3D city. Check your token, and that "Google Photorealistic 3D Tiles" is in My Assets in Cesium ion.\n\n'+e)});
 
