@@ -120,10 +120,17 @@ function start(token){
  function respawn(a){const pool=a.walker?life.walkPool:life.roadPool;const sg=pool[Math.floor(Math.random()*pool.length)];a.sg=sg;a.s=Math.random()*sg.L;a.dir=sg.one?1:(Math.random()<.5?1:-1);a.alt=GROUND;a.ok=false;a.tries=0}
  async function loadLife(){if(life.busy)return;life.busy=true;setSt('Loading streets…');
   const bb='51.458,-3.198,51.494,-3.152';
-  const q=`[out:json][timeout:60];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"](${bb});way["highway"~"^(pedestrian|footway)$"]["area"!="yes"](${bb}););out body geom;`;
-  let j;try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json()}
-  catch(e){life.busy=false;setSt('Couldn\'t load the streets (map server busy). Tap Traffic to try again.');return}
-  j.elements.forEach(w=>{if(w.type!='way'||!w.geometry||w.geometry.length<2||!w.nodes)return;const walk=/^(pedestrian|footway)$/.test(w.tags.highway);const sg=prep(w,walk);if(sg.L<8)return;life.segs.push(sg);
+  const q=`[out:json][timeout:25];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"](${bb});way["highway"="pedestrian"]["area"!="yes"](${bb}););out body geom;`;
+  const EPS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+  let j=null,why='';
+  try{const c=sessionStorage.getItem('cardiffRoads');if(c)j=JSON.parse(c)}catch(e){}
+  for(let k=0;k<EPS.length&&!j;k++){setSt('Loading streets… (server '+(k+1)+' of '+EPS.length+')');
+   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),30000);
+   try{const r=await fetch(EPS[k]+'?data='+encodeURIComponent(q),{signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.json();if(!t.elements||!t.elements.length)throw new Error('empty');j=t}
+   catch(e){why=e.name=='AbortError'?'timed out':(e.message||String(e))}finally{clearTimeout(to)}}
+  if(!j){life.busy=false;setSt('Couldn\'t load the streets ('+why+'). Tap Traffic to try again.');return}
+  try{sessionStorage.setItem('cardiffRoads',JSON.stringify(j))}catch(e){}
+  j.elements.forEach(w=>{if(w.type!='way'||!w.geometry||w.geometry.length<2||!w.nodes)return;const walk=w.tags.highway=='pedestrian';const sg=prep(w,walk);if(sg.L<8)return;life.segs.push(sg);
    sg.nodes.forEach((n,i)=>{if(!life.byNode.has(n))life.byNode.set(n,[]);life.byNode.get(n).push([sg,i])})});
   life.roadPool=[];life.walkPool=[];life.segs.forEach(sg=>{const k=Math.ceil(sg.L/60);for(let i=0;i<k;i++)(sg.walk?life.walkPool:life.roadPool).push(sg)});
   // pavements: people also walk along residential and shopping streets
