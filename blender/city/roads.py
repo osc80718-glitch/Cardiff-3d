@@ -600,14 +600,15 @@ def platforms(C,G,box):
             if not box.contains(c) or (H is not None and H.contains(c)): continue
             d,i=T.query((c.x,c.y))
             if d>40: continue
-            z=float(pz[i])+1.1; V,F=tri([p.buffer(-.55)]); G.add(np.column_stack([V,np.full(len(V),z)]),F,"pavement_tar"); V,F=tri(polys(p.difference(p.buffer(-.55)))); G.add(np.column_stack([V,np.full(len(V),z)]),F,"kerb")
+            z=float(pz[i])+1.1; V,F=tri(polys(p.buffer(-.55))); G.add(np.column_stack([V,np.full(len(V),z)]),F,"pavement_tar"); V,F=tri(polys(p.difference(p.buffer(-.55)))); G.add(np.column_stack([V,np.full(len(V),z)]),F,"kerb")
             q=polys(p.buffer(-.62).difference(p.buffer(-.74))); V,F=tri(q); G.add(np.column_stack([V,np.full(len(V),z+.012)]),F,"mark_white")
             for a in rings(p,10): lo=ground_z(a[:,0],a[:,1])-.6; ribbon(G,np.column_stack([a,np.full(len(a),z)]),np.column_stack([a,np.minimum(lo,z-1.2)]),"retaining")
 
 # ====================================================================== 4. ground-level streets
 def tile(C,box,cut,star,H):
     """everything on the ground in one tile"""
-    G=Geo("t"); near=[c for c in C if c.bb[0]<box.bounds[2]+60 and c.bb[2]>box.bounds[0]-60 and c.bb[1]<box.bounds[3]+60 and c.bb[3]>box.bounds[1]-60]
+    G=Geo("t"); x0,y0,x1,y1=box.bounds; near=[c for c in C if c.bb[0]<x1+60 and c.bb[2]>x0-60 and c.bb[1]<y1+60 and c.bb[3]>y0-60]
+    if cut is not None: cut=shapely.intersection(cut,sbox(x0-2,y0-2,x1+2,y1+2)); cut=None if cut.is_empty else cut
     if not any(c.st=="g" and c.net!=RAIL for c in near): return G
     S=surfaces(near,box,cut,star)
     for k,m,o in(("main","road_main",.30),("res","road_res",.30),("svc","road_svc",.30),("ped","granite_paving",.31),("pave","pavement",.42),("foot","tarpath",.24),("cycle","cycle_red",.24),("path","dirtpath",.22),("steps","setts",.26)): lay(G,S[k],ground(o),m)

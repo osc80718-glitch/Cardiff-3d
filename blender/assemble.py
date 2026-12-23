@@ -37,7 +37,7 @@ def look(scene, samples=48, res=(1600, 900), threads=4):
     s.render.engine = "CYCLES"; s.cycles.device = "CPU"; s.cycles.samples = samples; s.cycles.use_denoising = True
     s.cycles.max_bounces = 5; s.render.use_persistent_data = True
     s.render.resolution_x, s.render.resolution_y = res; s.render.threads_mode = "FIXED"; s.render.threads = threads
-    s.view_settings.view_transform = "AgX"; s.render.image_settings.file_format = "PNG"
+    s.view_settings.view_transform = "AgX"; s.view_settings.exposure = .45; s.view_settings.look = "AgX - Medium High Contrast"; s.render.image_settings.file_format = "PNG"
     s.unit_settings.system = "METRIC"
 
 def lighting(scene):
