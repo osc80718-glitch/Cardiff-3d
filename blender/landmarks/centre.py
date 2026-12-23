@@ -9,8 +9,8 @@ from station import words, dial, pilaster, glyphs
 from streets import D, shop, strg, sash, R_, B, PO
 from shapely.geometry import box as sbox
 from shapely.ops import substring
-IDS="08191 bdd9e 3ca14 448e2 5c715 be890 aaaf1 9a47d d4fd4 fb915 8c4a8 9333d ce05c 38374 f5d92 a81ef a50fc".split()
-NEAR={"8c4a8":(78,322)}                                                        # two ids begin alike
+IDS="1e7b6 498ba 08191 bdd9e 3ca14 448e2 5c715 be890 aaaf1 9a47d d4fd4 fb915 8c4a8 9333d ce05c 38374 f5d92 a81ef a50fc".split()
+NEAR={"8c4a8":(78,322),"1e7b6":(68,316),"498ba":(80,304)}                                                        # two ids begin alike
 @functools.lru_cache(None)
 def RAW(i,t="building"):
     c=[p for r in table(t) if r["id"].startswith(i) for p in polys(geom_xy(r["geometry"])) if -300<p.centroid.x<600 and 0<p.centroid.y<800 and (i not in NEAR or p.distance(Point(NEAR[i]))<9)]; return max(c,key=lambda p:p.area)
@@ -45,23 +45,23 @@ def spirelet(k,x,y,z,h,m,s=.5,yaw=0.0):
 def st_johns(col):
     k=K("st_johns",(-41.6,409.0),28.5); G=G_(-41,409)-.15; L="cc_lime"; W="cc_rub"; h=4.35
     def side(i,h): c=[(-h,-h),(h,-h),(h,h),(-h,h)]; return Fr(c[i],c[(i+1)%4])            # 0 south, 1 east, 2 north, 3 west
-    st=[(0,12.6,4.4),(12.6,20.6,4.25),(20.6,27.0,4.1),(27.0,33.6,3.95)]
+    st=[(0,13.6,4.4),(13.6,20.6,4.25),(20.6,27.0,4.1),(27.0,33.6,3.95)]
     for i in range(4):
         for j,(a,b,hh) in enumerate(st):
             f=side(i,hh); O=[]
-            if j==0 and i==3: O=[(hh,G,1.7,2.9,"pt"),(hh,G+4.3,3.1,6.6,"pt")]
-            if j==1: O=[(hh,G+16.2,1.0,2.7,"pt")]
+            if j==0 and i==3: O=[(hh,G,1.7,2.9,"pt"),(hh,G+3.9,4.3,8.4,"pt")]
+            if j==1: O=[(hh,G+16.8,1.0,2.9,"pt")]
             if j==2: O=[(hh,G+22.2,1.3,3.2,"pt")]
             if j==3: O=[(hh,G+28.2,1.7,4.0,"pt")]
             wall(k,f,G+a-(1.5 if j==0 else 0),G+b,O,L)
             for o in O:
                 if o[3]==2.9: glaze(k,f,o,.8,2,1,"wood_dark","wood_dark",L); surround(k,f,o,.35,.15,L,key=False,sill=False)
-                else: tracery(k,f,o,4 if o[2]>2 else 2,L,.4,"window" if j!=3 else "sh_black",o[2]>2)
+                else: tracery(k,f,o,5 if o[2]>2 else 2,L,.4,"window" if j!=3 else "sh_black",o[2]>2)
             rbox(k,f,-.12,f.L+.12,G+b-.25,G+b,-.2,.14,L)
-            if j==1: dial(k,Fr(f(0,0,.05)[:2],f(f.L,0,.05)[:2]),G+14.0,.95) if i in(0,3,2) else None
+            if j==1: dial(k,Fr(f(0,0,.05)[:2],f(f.L,0,.05)[:2]),G+15.1,.95) if i in(0,3,2) else None
         rbox(k,side(i,4.4),-.2,9.0,G-1.5,G+.9,0,.2,L)
         q=(i*pi/2+pi/4); 
-        for a,b,s in((0,12.6,1.5),(12.6,20.6,1.25),(20.6,27.0,1.0)): c=4.4*1.414-.35-a*.012; k.bx(c*math.cos(q),c*math.sin(q),G+a-(1.5 if a==0 else 0),s,1.0,b-a-.8+(1.5 if a==0 else 0),L,q); k.bx(c*math.cos(q),c*math.sin(q),G+b-.8,s,1.0,.8,L,q,.5,1)
+        for a,b,s in((0,13.6,1.5),(13.6,20.6,1.25),(20.6,27.0,1.0)): c=4.4*1.414-.35-a*.012; k.bx(c*math.cos(q),c*math.sin(q),G+a-(1.5 if a==0 else 0),s,1.0,b-a-.8+(1.5 if a==0 else 0),L,q); k.bx(c*math.cos(q),c*math.sin(q),G+b-.8,s,1.0,.8,L,q,.5,1)
         f=side(i,3.95); z=G+33.6; n=7; w=f.L/n                                   # openwork crown
         rel(k,f,sbox(0,z,f.L,z+2.0).difference(shapely.union_all([Polygon(opoly(w*(j+.5),z+.35,w*.62,1.35,"pt")) for j in range(n)])),-.3,.05,L,back=True); rbox(k,f,0,f.L,z+2.0,z+2.18,-.38,.12,L)
         for x in(.33,.67): p=f(f.L*x,0,-.12); spirelet(k,p[0],p[1],z+1.2,3.4,L,.42)
@@ -152,7 +152,7 @@ def market(col):
     for i,o in enumerate(O):
         surround(k,f,o,.75 if i==1 else .45,.3,d); I=Polygon(opoly(*o)); a=o[0]; n=len(opoly(*o)); Q=opoly(*o); k.add([f(*p,0) for p in Q]+[f(*p,-1.2) for p in Q],[(j,(j+1)%n,(j+1)%n+n,j+n) for j in range(n)],d)
         if i==1:
-            up=I.intersection(sbox(a-9,G+4.6,a+9,G+20)); rel(k,f,up,-.6,-.55,"st_clear",sides=False); bars=[LineString([(a,G+4.8),(a+5*math.cos(t),G+4.8+5*math.sin(t))]) for t in np.linspace(.2,pi-.2,11)]+[LineString([(a+r*math.cos(t),G+4.8+r*math.sin(t)) for t in np.linspace(0,pi,17)]) for r in(1.1,2.1,3.05)]; rel(k,f,shapely.union_all([b.buffer(.05) for b in bars]).intersection(up),-.6,-.45,gr); rbox(k,f,a-3.2,a+3.2,G+3.0,G+4.7,-.6,-.3,gr); words(k,f,"CARDIFF MARKET",a,G+4.0,5.2,"sh_letter",-.27); words(k,f,"MARCHNAD CAERDYDD",a,G+3.3,5.2,"sh_letter",-.27); rbox(k,f,a-.55,a+.55,G+6.0,G+7.2,-.6,-.35,"sh_letter"); [rbox(k,f,a+x-.06,a+x+.06,G,G+3,-.65,-.45,gr) for x in(-3.1,-1.4,1.4,3.1)]
+            up=I.intersection(sbox(a-9,G+4.6,a+9,G+20)); rel(k,f,up,-.6,-.55,"st_clear",sides=False); bars=[LineString([(a,G+4.8),(a+5*math.cos(t),G+4.8+5*math.sin(t))]) for t in np.linspace(.2,pi-.2,11)]+[LineString([(a+r*math.cos(t),G+4.8+r*math.sin(t)) for t in np.linspace(0,pi,17)]) for r in(1.1,2.1,3.05)]; rel(k,f,shapely.union_all([b.buffer(.05) for b in bars]).intersection(up),-.6,-.45,gr); rbox(k,f,a-3.15,a+3.15,G+2.9,G+4.75,-.6,-.02,gr); words(k,f,"CARDIFF MARKET",a,G+4.0,5.4,"sh_letter",.02); words(k,f,"MARCHNAD CAERDYDD",a,G+3.2,5.4,"sh_letter",.02); rbox(k,f,a-.55,a+.55,G+6.0,G+7.2,-.6,-.35,"sh_letter"); [rbox(k,f,a+x-.06,a+x+.06,G,G+3,-.65,-.45,gr) for x in(-3.1,-1.4,1.4,3.1)]
         else: glaze(k,f,o,.5,3,3,"window",gr,d,.07)
     for a in(0,w,2*w,L): a=min(max(a,.6),L-.6); pilaster(k,f,a,G-1.5,G+10.4,1.1,.4,d)
     T.cornice(k,f,G+10.6,.6,.7,d); [T.gable_(k,f,a,w*.9,G+11.2,2.3,"tri",d,y) for a in(w*.5,w*2.5)]; rbox(k,f,w,2*w,G+11.2,G+12.4,-.4,.1,d); k.finish(col)
@@ -300,11 +300,12 @@ def new_theatre(col):
         for z,h,o in((G+4.4,.35,.2),(G+8.0,.3,.22),(ZC-.55,.6,.75)): rbox(k,f,-.08,L+.08,z,z+h,-.1,o,B)
         for x in(-.02,.42): g=f(x+.0,0,.42); k.stamp(TC,g[0],g[1],ZC,f.r)
         rbox(k,f,-.25,L+.25,ZC+4.6,ZC+5.2,-.2,.72,B); rbox(k,f,-.4,L+.4,ZC+5.2,ZC+5.5,-.3,1.05,B); [rbox(k,f,x-.09,x+.09,ZC+5.0,ZC+5.2,.7,1.0,B) for x in np.arange(.2,L,.55)]; balus(k,f,ZC+5.5,1.15,o=.35,bay=L,m=B,sp=.36); rbox(k,f,0,L,ZC+5.2,ZC+6.0,-.4,-.2,B)
-        cp=[f(0,G+4.25,0),f(L,G+4.25,0),f(L*1.24,G+4.0,2.9),f(-L*.24,G+4.0,2.9)]; k.add(cp,[(0,1,2,3)],"st_clear"); g=Fr(cp[3][:2],cp[2][:2]); rbox(k,g,0,g.L,G+3.75,G+4.35,-.06,.06,"black_metal"); rbox(k,g,0,g.L,G+4.35,G+4.55,-.02,.02,"black_metal"); [k.beam(f(x*L,G+4.2,0),g(x*g.L,G+4.02,0),.04,"black_metal",4) for x in(0,.5,1)]; k.beam(f(0,G+7.2,.05),g(0,G+4.3,0),.02,"black_metal",4); lathe(k,*g(g.L/2,0,.1)[:2],G+4.5,[(.05,0),(.05,.5),(.2,.6),(.26,1.05),(.05,1.25)],8,"st_lamp")
+        cp=[f(0,G+4.25,0),f(L,G+4.25,0),f(L*1.24,G+4.0,2.9),f(-L*.24,G+4.0,2.9)]; k.add(cp,[(0,1,2,3)],"st_clear"); g=Fr(cp[3][:2],cp[2][:2]); rbox(k,g,0,g.L,G+3.75,G+4.35,-.06,.06,"black_metal"); rbox(k,g,0,g.L,G+4.35,G+4.55,-.02,.02,"black_metal"); [k.beam(f(x*L,G+4.2,0),g(x*g.L,G+4.02,0),.04,"black_metal",4) for x in(0,.5,1)]; k.beam(f(0,G+7.2,.05),g(0,G+4.3,0),.02,"black_metal",4); lathe(k,*g(g.L/2,0,.1)[:2],G+4.5,[(.04,0),(.04,.45),(.13,.5),(.17,.8),(.04,.95)],8,"sh_cream")
     f=Fr(c+r*np.array([math.cos(math.radians(-49.5)-.38),math.sin(math.radians(-49.5)-.38)]),c+r*np.array([math.cos(math.radians(-49.5)+.38),math.sin(math.radians(-49.5)+.38)])); g=glyphs("NEW THEATRE",.0); b=g.bounds; s=8.8/(b[2]-b[0])   # letters bent round the drum
     ph=lambda v:math.radians(-49.5)+(v[:,0]-(b[0]+b[2])/2)*s/(r+.3)
-    for p in polys(g):
-        v,t=earcut(p.segmentize(.3)); a=ph(v); n0=len(v); k.add(np.column_stack([c[0]+(r+.34)*np.cos(a),c[1]+(r+.34)*np.sin(a),G+8.35+v[:,1]*s]),t,"sh_red")
+    for q,o,m in((g.buffer(.1/s),.36,"sh_letter"),(g,.40,"sh_red")):
+        for p in polys(q):
+            v,t=earcut(p.segmentize(.3)); a=ph(v); k.add(np.column_stack([c[0]+(r+o)*np.cos(a),c[1]+(r+o)*np.sin(a),G+8.4+v[:,1]*s]),t,m)
     k.flat(drum,ZC+5.4,"lead")
     for a in(A[0]-.17,A[-1]+.17):                                              # turrets
         x,y=c+(r-.6)*np.array([math.cos(a),math.sin(a)]); lathe(k,x,y,G-1.5,[(2.2,0),(2.2,ZC-G+7.0)],8,rb,pi/8,smooth=False); [lathe(k,x,y,z,[(2.2,0),(2.45,.15),(2.45,.4),(2.2,.5)],8,B,pi/8,smooth=False) for z in(G+4.4,G+9.5,ZC+5.0)]; z=ZC+5.5
@@ -366,7 +367,12 @@ def queens_arcade(col):
     for x in np.linspace(a0,a1,7): rel(k,f,sbox(x-.05,G,x+.05,G+40).intersection(Pn),-1.25,-1.1,"cc_white")
     for z in(3.0,5.4,7.8,10.2,12.6): q=sbox(a0,G+z-.05,a1,G+z+.05).intersection(Pn); rel(k,f,q,-1.25,-1.1,"cc_white") if not q.is_empty else None
     for s in(a0,a1): quad4(k,f(s,G+H,-1.2),f(c,G+H+4.2,-1.2),f(c,G+H+4.2,-34),f(s,G+H,-34),"st_clear"); [k.beam(f(s,G+H,-o),f(c,G+H+4.2,-o),.06,"cc_white",4) for o in np.arange(1.2,34,2.4)]
-    words(k,f,"QUEENS",c,G+5.9,w*.52,"cc_white",-1.0); words(k,f,"ARCADE",c,G+4.9,w*.52,"cc_white",-1.0); disc(k,f,c+.2,G+8.7,[(1.3,-1.05),(1.3,-.95),(.75,-.95),(.75,-1.05)],"cc_mag",24); quad4(k,f(a0,G,-9),f(a1,G,-9),f(a1,G+5,-9),f(a0,G+5,-9),"st_lit"); k.finish(col)
+    words(k,f,"QUEENS",c,G+5.7,w*.6,"sh_letter",.0); words(k,f,"ARCADE",c,G+4.4,w*.6,"sh_letter",.0); disc(k,f,c+.2,G+9.0,[(1.35,-.1),(1.35,.08),(.8,.08),(.8,-.1)],"cc_mag",28); rbox(k,f,c+.9,c+1.5,G+7.6,G+8.2,-.1,.08,"cc_mag")
+    quad4(k,f(a0,G+.03,-1),f(a1,G+.03,-1),f(a1,G+.03,-36),f(a0,G+.03,-36),"sh_floor"); L_,R__=Fr(f(a0,0,-8)[:2],f(a0,0,-36)[:2]),Fr(f(a1,0,-36)[:2],f(a1,0,-8)[:2])
+    for g,s in((L_,1),(R__,2)):
+        [shop(k,g,g.L*i/4,g.L*(i+1)/4,G,4.4,("qi",s,i),"cc_dark",None,"mod",False) for i in range(4)]; rbox(k,g,0,g.L,G+4.4,G+H,-.4,.05,"cc_white"); rbox(k,g,0,g.L,G+4.5,G+4.7,0,1.6,"cc_white"); [rbox(k,g,x-.02,x+.02,G+4.7,G+5.7,1.5,1.55,"cc_steel",False,False) for x in np.arange(0,g.L,.6)]; rbox(k,g,0,g.L,G+5.7,G+5.78,1.48,1.58,"cc_steel")
+    for s,o in((a0,1),(a1,-1)): quad4(k,f(s+o*.02,G,-1),f(s+o*.02,G,-8),f(s+o*.02,G+H,-8),f(s+o*.02,G+H,-1),"cc_white")
+    [rbox(k,f,a0,a1,G+3.6,G+4.1,-o-.3,-o,"cc_white") for o in(36,)]; quad4(k,f(a0,G,-36),f(a1,G,-36),f(a1,G+H+4,-36),f(a0,G+H+4,-36),"st_buff"); [ell(k,f(c,G+H-.6,-o),(.35,.35,.2),"st_lamp",10,6) for o in(8,16,24,32)]; k.finish(col)
 
 # ================================================================= street furniture
 def statue(k,x,y,G,yaw,h=2.6,ped=2.6,m="cs_bronze" ,pm="st_grit",steps=2):
@@ -378,8 +384,15 @@ def furniture(col):
     ax,ay,az=78,321.7,G(78,321.7); P=RAW("8c4a8"); r=[c[:2] for c in shapely.geometry.polygon.orient(P.simplify(.3),1.0).exterior.coords][:-1]                   # Hayes Island Snack Bar
     for f in edges(r):
         if f.L<1: continue
-        n=max(1,int(f.L/1.6)); w=f.L/n; O=[(w*(i+.5),az+1.1,w*.8,1.4,None) for i in range(n)]; wall(k,f,az-1,az+3.0,O,"cc_mkt"); [glaze(k,f,o,.12,2,1,"st_lit","sh_cream","cc_mkt",.04) for o in O]; g=Fr(f(-1.6,0,1.6)[:2],f(f.L+1.6,0,1.6)[:2]); rbox(k,g,0,g.L,az+2.75,az+3.3,-.08,.03,"sh_red"); words(k,g,"HAYES ISLAND SNACK BAR",g.L/2,az+2.88,g.L*.78,"sh_letter",.05); m=int(g.L/.32); [rel(k,g,Polygon(opoly(g.L*(i+.5)/m,az+2.5,.26,.28,None)).union(Point(g.L*(i+.5)/m,az+2.5).buffer(.13)),-.04,0,"cc_white") for i in range(m)]
+        n=max(1,int(f.L/1.6)); w=f.L/n; O=[(w*(i+.5),az+1.1,w*.8,1.4,None) for i in range(n)]; wall(k,f,az-1,az+3.0,O,"cc_mkt"); [glaze(k,f,o,.12,2,1,"window","sh_cream","cc_mkt",.04) for o in O]; rbox(k,f,.2,f.L-.2,az+.95,az+1.1,-.1,.35,"sh_cream"); g=Fr(f(-1.6,0,1.6)[:2],f(f.L+1.6,0,1.6)[:2]); rbox(k,g,0,g.L,az+2.75,az+3.3,-.08,.03,"sh_red"); words(k,g,"HAYES ISLAND SNACK BAR",g.L/2,az+2.88,g.L*.78,"sh_letter",.05); m=int(g.L/.32); [rel(k,g,Polygon(opoly(g.L*(i+.5)/m,az+2.5,.26,.28,None)).union(Point(g.L*(i+.5)/m,az+2.5).buffer(.13)),-.04,0,"cc_white") for i in range(m)]
     sloped(k,P.simplify(.3).buffer(1.6,join_style=2),az+3.25,.32,1.2,2.6,"cc_white","cc_white")
+    for i,t in(("1e7b6","GENTLEMEN"),("498ba","LADIES")):                          # Victorian underground lavatories: glazed-brick well, stone kerb, iron railings and name arch
+        P=RAW(i); r=[c[:2] for c in shapely.geometry.polygon.orient(P,1.0).exterior.coords][:-1]; g=G_(P.centroid.x,P.centroid.y); E=edges(r); end=min(E,key=lambda f:f.L+(0 if f.n[1]<0 else .5)); k.flat(P.buffer(-.2),g+.03,"st_grit")
+        for f in E:
+            if f is end: 
+                for x in(.1,f.L-.1): k.bx(*f(x,0)[:2],g-.2,.16,.16,3.0,"cc_mkt",f.r); ell(k,f(x,g+2.95,0),(.16,.16,.2),"sh_cream",8,6)
+                tube(k,[f(f.L/2+(f.L/2-.1)*math.cos(a),g+2.6+.55*math.sin(a),0) for a in np.linspace(0,pi,11)],.045,"cc_mkt",5); rbox(k,f,.15,f.L-.15,g+2.2,g+2.6,-.04,.04,"cc_mkt"); words(k,f,t,f.L/2,g+2.3,f.L*.7,"sh_letter",.05); continue
+            rbox(k,f,0,f.L,g-.3,g+.42,-.3,0,"cc_lime"); [rbox(k,f,a-.012,a+.012,g+.42,g+1.5,-.16,-.13,"cc_mkt",False,False) for a in np.arange(.1,f.L,.14)]; [rbox(k,f,0,f.L,g+z,g+z+.045,-.17,-.12,"cc_mkt") for z in(.55,1.42)]; [ell(k,f(a,g+1.56,-.145),(.05,.05,.08),"cc_mkt",6,4) for a in np.arange(.1,f.L,1.12)]
     l=S["The Hayes"]; l=l if l.geom_type=="LineString" else max(l.geoms,key=lambda q:q.length); n=0
     for d in np.arange(12,l.length-6,24):                                      # tall bowed steel lamp arches with banners
         p=np.array(l.interpolate(d).coords[0][:2]); q=np.array(l.interpolate(d+1).coords[0][:2]); e=(q-p)/np.hypot(*(q-p)); nn=np.array([e[1],-e[0]]); s=1 if n%2 else -1; b=p+nn*s*5.5; g=G(*b)

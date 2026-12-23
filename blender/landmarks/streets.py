@@ -246,6 +246,12 @@ def body(k,f,P,prof,mr,mw,zb,skip=.7):
             if max(u[1],v[1])<skip or (max(u[1],v[1])<2.4 and abs(u[1]-v[1])<.35*np.hypot(*(v-u)) and min(u[0],v[0])>-1 and max(u[0],v[0])<f.L+1): continue
             T=sorted({0.0,1.0}|{(x-u[1])/(v[1]-u[1]) for x in xs if abs(v[1]-u[1])>.05 and 0<(x-u[1])/(v[1]-u[1])<1}); W=[u+(v-u)*t for t in T]; z=[float(np.interp(w[1],xs,zs)) for w in W]
             for i in range(len(W)-1): k.add([f(W[i][0],zb,-W[i][1]),f(W[i+1][0],zb,-W[i+1][1]),f(W[i+1][0],z[i+1],-W[i+1][1]),f(W[i][0],z[i],-W[i][1])],[(0,1,2,3)],mw)
+def lowwalls(k,F,p,zb,zt,m):
+    """ground-floor walls beside an arcade, leaving out the ones that would stand in a shop window"""
+    L=[LineString([f(0,0)[:2],f(f.L,0)[:2]]) for f,_ in F]
+    for e in edges([c[:2] for c in shapely.geometry.polygon.orient(p,1.0).exterior.coords][:-1]):
+        if e.L<.05 or any(l.distance(Point(e(e.L*t,0)[:2]))<.7 and l.distance(Point(e(e.L*(1-t),0)[:2]))<.7 for l in L for t in(.12,)): continue
+        k.add([e(0,zb),e(e.L,zb),e(e.L,zt),e(0,zt)],[(0,1,2,3)],m)
 def rearwall(k,g,z0,z1,m,seed):
     n=int(g.L//3.3); O=[]
     if n and z1-z0>4:
@@ -291,6 +297,7 @@ SPEC={
  "759ac":D("st_rub","st_yel",[(4.1,"R"),(4.0,"G")],bay=3.7,pil="all",cor=.4,par="bat",shop=["sh_blue"],roof="flat"), "d113a":D("st_rub","st_yel",[(4.1,"T"),(4.0,"Y")],bay=4.7,pil="all",cor=.4,par="bat",roof="hip"),
  "db7a5":D("st_cream","st_white",[(4.0,"c",6),(3.6,"P"),(3.0,"C")],n=3,pil="ends",cor=.4,names=["THE PHILHARMONIC"],units=1,shop=["sh_wood"]), "65923":D("st_grit",B,[(4.0,"T"),(3.6,"G"),(3.4,"R")],n=3,cor=.45,pil="ends",names=["THE PHILHARMONIC"],units=1,shop=["sh_wood"],shaft="st_terra"),
  "822d1":D("pennant",B,[(3.8,"G"),(3.8,["g","G","g"])],n=3,cor=.25,par=None,gab=[(1/6,.32,3.2,"tri"),(.5,.34,3.8,"tri",(1.0,1.0,"full")),(5/6,.32,3.2,"tri")],bands="st_terra",shaft="st_terra",roof="gable"),
+ "0366b":D("st_red",B,[(3.8,"C"),(3.4,"s"),(3.2,"g")],n=3,pil="ends",cor=.45,shop=["sh_black"],pin=(0,1)), "69273":D("st_sand",B,[(3.8,"o"),(3.4,"s"),(3.2,"s")],n=4,pil="ends",cor=.45,shop=["sh_green"],par="bal"),
  "340d8":D("st_sand",B,[(4.2,"C"),(3.8,"c"),(3.5,"G")],bay=3.3,pil="ends",cor=.5,par=None,roof="french",units=4,shop=["sh_green"],names=["GREAT WESTERN"],gab=[(.5,.2,3.4,"tri")]),
  "a2ede":D("st_cream","st_white",[(4.3,"s^"),(3.7,"s-"),(3.4,"s"),(3.0,"s")],bay=3.0,cor=.7,par="bal",roof="hip",gf=5.0,ground="stone",gmat="st_cream",gbay=3.6), "1b8af":dict(mod="grid",w=B,d="st_sand",nf=2,fh=4.2,bay=5.2,arch="round",names=["CAPITOL"]),
  # Queen Street
@@ -383,6 +390,10 @@ def plots():
 # ---------------------------------------------------------------- building it
 def build_plot(k,i,P,F,O,cor):
     F=sorted(F,key=lambda t:-t[0].L); f0,st=F[0]; s=SPEC.get(i[:5]) or typical(i,st,f0.L); z0=float(ground_z(*f0(f0.L/2,0,1.5)[:2]))+.45; seed=i[:8]; E=top=None
+    for f,_ in F:                                                               # small recesses in the outline would show as walls behind the shop glass
+        if f.L>2.5: b=Polygon([f(.02,0,0)[:2],f(f.L-.02,0,0)[:2],f(f.L-.02,0,-3.6)[:2],f(.02,0,-3.6)[:2]]).intersection(P.convex_hull); u=max(polys(shapely.union(P,b,grid_size=.01)),key=lambda p:p.area); P=u if u.area<P.area*1.35 else P
+    X=[LineString([f(0,0)[:2],f(f.L,0)[:2]]).intersection(cor) for f,_ in F]; X=[x for x in X if not x.is_empty and x.length>2]
+    if X and not s.get("arc"): S_=streets_(); s=dict(s,arc=min((n for n in ARC if n in S_),key=lambda n:S_[n].distance(X[0])).upper())   # an arcade comes out here
     if s.get("parts"): s0=s; s=s["parts"][0][1]
     else: s0=None
     for f,_ in F:
@@ -415,7 +426,7 @@ def build_plot(k,i,P,F,O,cor):
         elif roof=="gablef": pr=[(0,g),(dp,g)]
         else: pr=[(0,g),(.35,g),(dp*.5,g+min(3.0,dp*.27)),(dp,g)]
         parts=[A] if C.is_empty else [A.difference(C)]; [body(k,f0,q,pr,"slate" if roof!="gablef" else "lead",mw,zb if C.is_empty else z0+4.2) for q in polys(A)]
-        if not C.is_empty: [k.walls(q,zb,z0+4.2,mw) for q in polys(parts[0]) if q.area>1]; [k.flat(q,z0+4.2,"render_white") for q in polys(A.intersection(C))]
+        if not C.is_empty: [lowwalls(k,F,q,zb,z0+4.2,mw) for q in polys(parts[0]) if q.area>1]; [k.flat(q,z0+4.2,"render_white") for q in polys(A.intersection(C))]
         if roof=="gablef":                                                     # steep roof running back from a front gable
             h=f0.L*.55; a,b=f0(.3,0,-.3),f0(f0.L-.3,0,-.3); r=f0(f0.L/2,0,-.3); a2,b2,r2=f0(.3,0,-dp),f0(f0.L-.3,0,-dp),f0(f0.L/2,0,-dp); q=lambda p,z:(p[0],p[1],z); k.add([q(a,g),q(r,g+h),q(r2,g+h),q(a2,g),q(b,g),q(b2,g)],[(0,1,2,3),(1,4,5,2)],"slate"); k.add([q(a2,g),q(b2,g),q(r2,g+h)],[(0,1,2)],mw)
         if s.get("dor"): n,w,kd=s["dor"]; n=max(1,min(n,int(f0.L/(w+.7)))); [dormer(k,f0,f0.L*(j+.5)/n,w,g+.25,1.75,.75,kd,s["w"] if s["w"] in("st_white","st_cream") else s["d"],B if s["d"]==B else "white_wood",2.4) for j in range(n)]
@@ -433,7 +444,7 @@ def build_plot(k,i,P,F,O,cor):
                 if C.is_empty: k.add([f(0,zb),f(f.L,zb),f(f.L,top-.1),f(0,top-.1)],[(0,1,2,3)],mw)
         base=top-.75 if roof!="hip" else E+.3
         body_=P.difference(cor) if not C.is_empty else P
-        if not C.is_empty: [k.walls(q,zb,top-.1,mw) for q in polys(body_) if q.area>2]
+        if not C.is_empty: [lowwalls(k,F,q,zb,top-.1,mw) for q in polys(body_) if q.area>2]
         if roof=="hip": k.flat(P,E+.25,"lead"); [sloped(k,q.buffer(-.45,join_style=2),E+.3,.75,1.4,3.2,"slate","lead") for q in polys(body_)]
         elif roof in("french","park"): french(k,F,P,E,top,s,i)
         else:
@@ -520,7 +531,10 @@ def paving(col):
     gr=[geom_xy(r["geometry"]) for t in("land_use","land") for r in table(t) if (r.get("class") in("park","grass","garden","cemetery","churchyard","graveyard","grave_yard"))]; gr=[p for p in gr if p.area<20000 and p.intersects(g)]
     g=g.difference(shapely.union_all(gr)) if gr else g
     for p in polys(g):
-        if p.area>25: k.drape(p.simplify(.1),.45,"st_pave",7)
+        if p.area<=25: continue
+        p=p.simplify(.1); k.drape(p,.45,"st_pave",7)
+        for r in[p.exterior,*p.interiors]:                                      # a kerb face where the paving stops
+            c=np.array(shapely.get_coordinates(r.segmentize(4)))[:,:2]; z=np.array([float(ground_z(*q)) for q in c]); n=len(c); k.add(np.vstack([np.column_stack([c,z+.45]),np.column_stack([c,z+.05])]),[(i,i+1,i+1+n,i+n) for i in range(n-1)],"st_grit")
     k.finish(col)
 
 def build(col):

@@ -306,6 +306,7 @@ def build(col,crop=None):
         t=tags(q); n=" ".join(str(t.get(k,"")) for k in("genus","species","species:en","taxon","genus:en")).lower(); k=next((b for a,b in SPECIES if a in n),None); h=zlib.crc32(q["id"].encode())/2**32
         if k=="copper" and "purpurea" not in n and h<.7: k="sycamore"
         if k is None: k=("pine","cypress")[int(h*2)] if t.get("leaf_type")=="needleleaved" else ("sycamore","lime","oak","plane","sycamore","birch","cherry","lime","copper","sycamore")[int(h*10)]
+        if "copper"==k and "purpurea" not in n and math.hypot(p.x-90,p.y-330)<430: k="plane"       # the Hayes and Queen Street are planted with planes and limes
         by[k].append((p.x,p.y,(h*7919)%1)); got.append((p.x,p.y))
     for k,P in by.items():
         P=np.array(P); near=M.at(P)==7; plant(P[~near],{k:1},(0,2,5,6),(.1,.85)); plant(P[near],{k:1},(7,),(0,.3))
