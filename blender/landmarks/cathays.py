@@ -795,24 +795,28 @@ def registry(col):
     R,G,_=ringof("aa2c7a29",.7); k=K("university_registry",(0,0),0,G); top=classic(k,R,[(1.0,1.4,2.3,None,None),(5.2,1.5,2.9,None,"alt")],9.4,4.3,None,3.9,1.4,.8,1.1); c=Polygon(R).centroid; cupola(k,c.x,c.y,top+2.2,2.6,7.5,math.radians(37)); k.finish(col)
 def memorial(col):
     """Welsh National War Memorial, Ninian Comper 1928: circular colonnade with three porticoes round a court, bronze servicemen, winged Victory"""
-    x,y=-169.0,1066.0; G=ground_z(x,y); k=K("war_memorial",(0,0),0,G); fl=1.05; H=5.6; T=t_column(H,.62,"corinthian",ST,16); a0=math.radians(37+90)
-    for i in range(7): lathe(k,x,y,-.8,[(14.6-.36*i,0),(14.6-.36*i,.8+fl*(i+1)/7)],60,"granite",smooth=False)
-    ring=lambda r0,r1:Polygon(circ(x,y,r1,72)).difference(Polygon(circ(x,y,r0,72))); por=[a0+i*2*pi/3 for i in range(3)]
-    for r_,n in((11.0,36),(8.6,30)):
+    x,y=-169.0,1066.0; G=ground_z(x,y); k=K("war_memorial",(0,0),0,G); fl=1.65; H=7.0; T=t_column(H,.70,"corinthian",ST,16); a0=math.radians(37+90); mat("verdigris",(52,68,62),.55,.55,kind="plain")
+    ring=lambda r0,r1:Polygon(circ(x,y,r1,72)).difference(Polygon(circ(x,y,r0,72))); por=[a0+i*2*pi/3 for i in range(3)]; c=np.array((x,y)); D=lambda p:np.array((math.cos(p),math.sin(p)))
+    bx=lambda p,u0,u1,v0,v1:Polygon([tuple(c+D(p)*u+np.array((-D(p)[1],D(p)[0]))*v) for u,v in((u0,v0),(u1,v0),(u1,v1),(u0,v1))])
+    # high podium wall carrying the columns, open only at the three gates; the court inside lies lower (from photographs)
+    wall_=ring(7.8,12.1); wall_=shapely.union_all([wall_]+[bx(p,10,14.6,-3.0,3.0) for p in por]).difference(shapely.union_all([bx(p,6,16,-1.05,1.05) for p in por]))
+    for g in polys(wall_): k.prism(g,-1,fl-.28,ST); k.prism(g.buffer(.12,join_style=2),fl-.28,fl,ST,top="paving",bottom=True); k.prism(g.buffer(.18,join_style=2),-1,.35,ST)
+    k.flat(Polygon(circ(x,y,7.9,72)),.12,"paving"); [k.flat(bx(p,7,14.8,-1.05,1.05),.13,"paving") for p in por]
+    for r_,n in((11.0,30),(8.7,24)):
         for i in range(n):
             a=a0+2*pi*(i+.5)/n
-            if min(abs(math.remainder(a-p,2*pi)) for p in por)<.17 : continue
+            if min(abs(math.remainder(a-p,2*pi)) for p in por)<.19 : continue
             k.stamp(T,x+r_*math.cos(a),y+r_*math.sin(a),fl,a)
     z=fl+H; A=ring(8.15,11.45); k.prism(A,z,z+1.0,ST,bottom=True); entab(k,circ(x,y,11.45,72),z,1.35,.55,sp=.5); k.flat(ring(7.9,11.6),z+1.34,"lead"); inn=circ(x,y,8.15,72)[::-1]; entab(k,inn,z,1.35,.4,mod=False)
-    k.flat(Polygon(circ(x,y,12.2,72)),fl+.01,"paving")
-    for p in por:                                   # three projecting porticoes
-        d=np.array((math.cos(p),math.sin(p))); t=np.array((-d[1],d[0])); c=np.array((x,y)); W=2.5; q=[c+d*u+t*v for u,v in((10.8,-W),(14.0,-W),(14.0,W),(10.8,W))]; k.prism(Polygon(q),z,z+1.05,ST,bottom=True); entab(k,[tuple(e) for e in q],z,1.35,.55,closed=False,sp=.5); k.flat(Polygon(q),z+1.36,"lead")
-        k.prism(Polygon([c+d*u+t*v for u,v in((10.5,-W-.5),(14.5,-W-.5),(14.5,W+.5),(10.5,W+.5))]),-1,fl+.02,"granite")
-        for v in(-W+.4,-.95,.95,W-.4): e=c+d*13.55+t*v; k.stamp(T,e[0],e[1],fl,p)
-        f=Fr(c+d*14.5-t*(W+.5),c+d*14.5+t*(W+.5)); stairs(k,f,0,f.L,0,fl,cheek=0)
-    k.bx(x,y,fl,3.6,3.6,.5,"granite",a0); k.bx(x,y,fl+.5,2.6,2.6,.5,"granite",a0); k.bx(x,y,fl+1.0,1.7,1.7,4.6,ST,a0,.92,.92); k.bx(x,y,fl+5.6,2.1,2.1,.35,ST,a0); fig(k,x,y,fl+5.95,2.7,a0+pi/2,"raise","bronze")
-    for s in(-1,1): e=np.array((x,y))+s*.5*np.array((math.cos(a0),math.sin(a0))); tube(k,[(e[0],e[1],fl+7.9),(e[0]+s*.9*math.cos(a0),e[1]+s*.9*math.sin(a0),fl+8.9),(e[0]+s*1.0*math.cos(a0),e[1]+s*1.0*math.sin(a0),fl+7.4)],[.10,.2,.05],"bronze",6)
-    for p in por: e=(x+2.7*math.cos(p),y+2.7*math.sin(p)); k.bx(*e,fl,1.1,1.1,1.0,ST,p); fig(k,*e,fl+1.0,2.5,p+pi/2,"raise","bronze")
+    for p in por:                                   # three projecting gateways
+        d=D(p); t=np.array((-d[1],d[0])); W=2.55; q=[c+d*u+t*v for u,v in((10.8,-W),(14.2,-W),(14.2,W),(10.8,W))]; k.prism(Polygon(q),z,z+1.05,ST,bottom=True); entab(k,[tuple(e) for e in q],z,1.35,.55,closed=False,sp=.5); k.flat(Polygon(q),z+1.36,"lead"); k.prism(Polygon([c+d*u+t*v for u,v in((10.9,-W+.1),(14.1,-W+.1),(14.1,W-.1),(10.9,W-.1))]),z+1.35,z+1.75,ST,top="lead")
+        for u,v in((13.65,-1.95),(13.65,1.95),(11.0,-1.95),(11.0,1.95),(8.7,-1.75),(8.7,1.75)): e=c+d*u+t*v; k.stamp(T,e[0],e[1],fl,p)
+        f=Fr(c+d*14.3-t*1.05,c+d*14.3+t*1.05); [k.beam(f(v,.15,0),f(v,1.75,0),.02,"black_metal",4) for v in np.arange(.08,2.1,.13)]; [k.beam(f(0,h,0),f(2.1,h,0),.03,"black_metal",4) for h in(.3,1.6)]
+    # sunk pool, tall pedestal with three wreath bearers, and winged Victory with raised sword
+    b="verdigris"; k.prism(Polygon(circ(x,y,4.3,48)).difference(Polygon(circ(x,y,3.7,48))),-.2,.75,ST); k.flat(Polygon(circ(x,y,3.7,48)),.5,"water_river"); lathe(k,x,y,0,[(2.0,0),(1.9,.5),(1.35,1.2),(1.2,2.2),(1.5,2.4),(1.5,2.75),(1.3,2.8)],12,ST,smooth=False); lathe(k,x,y,2.8,[(1.15,0),(1.02,.2),(.98,3.6),(1.3,3.75),(1.42,4.05),(1.1,4.15),(.95,4.55),(.45,4.9),(.4,5.1)],12,ST,smooth=False); lathe(k,x,y,6.95,[(.95,0),(.8,.4),(.42,.68),(.4,.8)],18,b,merge=True)
+    for p in por: e=c+D(p+pi/3)*1.28; fig(k,*e,2.8,2.35,p+pi/3-pi/2+pi,"raise",b); f=Fr(c+D(p+pi/3)*1.5+np.array((math.sin(p+pi/3),-math.cos(p+pi/3)))*.5,c+D(p+pi/3)*1.5-np.array((math.sin(p+pi/3),-math.cos(p+pi/3)))*.5); tube(k,[f(.5+.34*math.cos(q),5.55+.34*math.sin(q),0) for q in np.linspace(0,2*pi,17)],.075,b,6); ell(k,(*(c+D(p)*1.15),7.05),(.55,.2,.2),b,10,6,p)
+    zf=7.75; fig(k,x,y,zf,2.7,a0+pi/2,"raise",b); s_=np.array((-D(a0)[1],D(a0)[0])); k.beam((*(c+s_*.45),zf+2.2),(*(c+s_*.75),zf+4.1),.035,b,5); k.beam((*(c+s_*.42),zf+2.75),(*(c+s_*.68),zf+2.7),.03,b,5)
+    for s in(-1,1): e=c-D(a0)*.15; w=[(*(e+s_*s*o-D(a0)*q),zf+h) for o,q,h in((.12,.0,1.95),(.75,.25,2.75),(1.35,.4,2.95),(1.15,.35,2.35),(.75,.25,1.75),(.35,.1,1.35))]; k.add(w,[tuple(range(6)),tuple(range(6))[::-1]],b); [k.beam(w[0],w[i],.05,b,5) for i in(1,3,4)]
     k.finish(col)
 def gardens(col):
     """statues on pedestals, City Hall pool and jets, lamp standards"""

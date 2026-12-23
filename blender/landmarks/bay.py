@@ -10,13 +10,13 @@ def foot(id8,tol=.4):
 def ring_(p): return [c[:2] for c in p.exterior.coords][:-1]
 def bay_mats():
     P=lambda n,c,r,m,k="plain":mat(n,c,r,m,kind=k)
-    for i,c in enumerate(((136,101,66),(126,92,60),(146,110,73),(118,88,60))): P(f"shell_{i}",c,.38+.03*i,.72)
-    P("shell_joint",(52,42,34),.7,.2); P("shell_letter",(62,80,92),.08,.35,"glass"); P("shell_frame",(66,52,40),.5,.5); P("fly_tower",(112,94,76),.5,.45,"ribs")
-    for i,c in enumerate(((94,87,91),(87,91,97),(90,95,91),(70,72,76),(118,116,112),(101,97,95))): P(f"strata_{i}",c,.78,0,"rubble")
-    P("strata_wood",(142,102,68),.65,0,"boards"); P("bay_glass",(84,110,122),.06,.3,"glass"); P("bay_steel",(176,180,183),.32,.85); P("mullion",(96,102,106),.4,.6)
-    P("senedd_slate",(92,96,104),.62,0,"slabs"); P("senedd_cedar",(168,112,70),.55,0,"boards"); P("senedd_roof",(166,170,172),.42,.5,"ribs"); P("senedd_floor",(82,85,92),.5,0,"slabs")
-    P("pier_brick",(118,50,40),.82,0,"brick"); P("pier_terra",(126,56,43),.7,0,"ashlar"); P("pier_carve",(120,52,40),.72,0); P("hywel_brick",(142,78,60),.85,0,"brick"); P("hywel_band",(186,168,140),.8,0,"ashlar"); P("hywel_roof",(96,108,116),.5,.3,"ribs")
-    P("plass_floor",(158,148,136),.75,0,"slabs"); P("plass_step",(172,166,156),.8,0,"slabs"); P("plass_deck",(132,110,86),.8,0,"boards"); P("clock_white",(206,202,188),.4,0); P("rust_steel",(108,80,66),.6,.5); P("fin_glass",(128,166,168),.08,.1,"glass"); P("clear_glass",(196,212,212),.03,0)
+    for i,c in enumerate(((132,90,54),(120,80,48),(142,98,60),(112,76,48))): P(f"shell_{i}",c,.36+.03*i,.72); P(f"shellb_{i}",[(150,130,104),(136,116,92),(162,140,112),(142,128,110)][i],.30+.03*i,.8)
+    P("shell_joint",(52,42,34),.7,.2); P("shell_letter",(78,100,108),.08,.35,None); P("shell_frame",(66,52,40),.5,.5); P("fly_tower",(158,146,126),.6,.1,"boards")
+    for i,c in enumerate(((92,76,84),(78,68,76),(98,108,104),(56,56,62),(126,124,122),(104,90,96))): P(f"strata_{i}",c,.78,0,"rubble")
+    P("strata_wood",(104,86,70),.65,0,"boards"); P("bay_glass",(84,110,122),.06,.3,"glass"); P("bay_steel",(176,180,183),.32,.85); P("mullion",(96,102,106),.4,.6)
+    P("senedd_slate",(92,96,104),.62,0,"slabs"); P("senedd_cedar",(116,86,66),.55,0,"boards"); P("senedd_roof",(166,170,172),.42,.5,"ribs"); P("senedd_floor",(82,85,92),.5,0,"slabs")
+    P("pier_brick",(148,52,34),.82,0,"brick"); P("pier_terra",(158,60,40),.7,0,"ashlar"); P("pier_carve",(150,56,38),.72,0); P("hywel_brick",(142,78,60),.85,0,"brick"); P("hywel_band",(186,168,140),.8,0,"ashlar"); P("hywel_roof",(96,108,116),.5,.3,"ribs")
+    P("plass_pillar",(198,192,180),.7,0,"ashlar"); P("plass_floor",(158,148,136),.75,0,"slabs"); P("plass_step",(172,166,156),.8,0,"slabs"); P("plass_deck",(132,110,86),.8,0,"boards"); P("clock_white",(206,202,188),.4,0); P("rust_steel",(108,80,66),.6,.5); P("fin_glass",(128,166,168),.08,.1,"glass"); P("clear_glass",(196,212,212),.03,0)
     for n in("clear_glass","fin_glass"):
         m=mat(n); b=next(x for x in m.node_tree.nodes if x.type=="BSDF_PRINCIPLED"); b.inputs["Transmission Weight"].default_value=.82; b.inputs["IOR"].default_value=1.22
 def text_poly(body,size,align="LEFT",space=1.05):
@@ -33,18 +33,6 @@ def curtain(k,f,z0,z1,m="bay_glass",w=1.5,rows=None,bar=.035,out=0.0,fr="mullion
     for j in range(r+1): z=z0+j*h; rbox(k,f,0,f.L,z-bar,z+bar,out-.02,out+depth*.6,fr)
 
 # ====================================================================== Wales Millennium Centre
-class Shell:
-    """bronze shell over the real rounded footprint: s = metres along the outline from the west end (southwards positive), z = height"""
-    H=27.0; e=.44
-    def __init__(s,P):
-        s.P=shapely.geometry.polygon.orient(P.buffer(-9).buffer(9),1.0); r=s.P.exterior; a=np.array(shapely.segmentize(r,.5).coords); i=int(np.argmin(a[:,0]+.0002*(a[:,1]+1349)**2)); s.L=r.length; s.s0=r.project(Point(a[i])); s.r=r; s.c=np.array((1021.,-1348.8))
-    def pt(s,u,z,o=0.0):
-        """points on the shell, o metres outwards"""
-        u=np.atleast_1d(np.asarray(u,float)); z=np.broadcast_to(np.asarray(z,float),u.shape); q=lambda u,z:s._raw(u,z); p=q(u,z)
-        if np.any(o): t=q(u+.2,z)-q(u-.2,z); zz=np.clip(z,.3,s.H-.4); w=q(u,zz+.25)-q(u,zz-.25); n=np.cross(t,w); l=np.linalg.norm(n,axis=1)[:,None]; n=np.where(l>1e-6,n/np.maximum(l,1e-6),[0,0,1.]); p=p+n*np.reshape(o,(-1,1))
-        return p
-    def _raw(s,u,z):
-        b=shapely.get_coordinates(shapely.line_interpolate_point(s.r,(s.s0+u)%s.L)); g=np.clip(z/s.H,0,1); f=(1-g**(2/s.e))**(s.e/2); xy=s.c+(b-s.c)*f[:,None]; return np.column_stack([xy,z])
 def strata(k,P,z0,z1,seed,wood=.1,slot=.16,big=1.5):
     """slate laid like cliff strata: courses of different quarries stepping in and out, with thin window slots and timber bands"""
     r=np.random.default_rng(seed); z=z0; last=None
@@ -68,34 +56,45 @@ def plant(k,P,z,seed,n=6):
         if I.contains(rect(x,y,lx,ly,0)): k.bx(x,y,z,lx,ly,h,"roof_metal"); t+=1
         if t>=n: break
 def wmc(col):
-    F=foot("0bd381ed"); G=base_z(F); S=Shell(F); k=K("wmc_shell",(0,0),0,G); L=S.L; ns=150; nv=30; r=np.random.default_rng(4); U=np.linspace(-L/2,L/2,ns+1); th=np.linspace(0,1,nv+1); Z=S.H*np.sin(th*pi/2)**S.e; Z[0]=0; Z=np.unique(np.r_[np.arange(0,17.6,1.6),Z[(Z>17.7)&(Z<S.H-.03)]])
-    lift=lambda u:7.2*max(0.,1-(abs(u)/30.)**4)**.5 if abs(u)<30 else 0.0             # the lower edge arches up over the entrance
-    k.smooth=False
+    """One long bronze shell, from photographs: it starts at a leaning front that overhangs the foyer by ten metres, climbs over the auditorium
+    and stage, and ends on pale boarded walls behind the slate wings. Its plan is the mapped outline; the heights (front edge 21 m, crest 37 m) are estimates."""
+    F=foot("0bd381ed"); G=base_z(F); k=K("wmc_shell",(0,0),0,G); r=np.random.default_rng(4); c=-1350.2; X1=1063.4
+    top=lambda a:np.array((972.7+5.4*(2*a-1)**2,c+25.*(1-2*a),21.4-1.3*(2*a-1)**2)); bot=lambda a:np.array((983.0+4.2*(2*a-1)**2,c+23.*(1-2*a),6.0-.6*(2*a-1)**2))
+    face=lambda a,t:bot(a)*(1-t)+top(a)*t; fn=lambda a:(lambda n:n/np.linalg.norm(n))(np.cross(top(min(a+.01,1))-top(max(a-.01,0)),top(a)-bot(a)))
+    na,nt=34,13
+    for i in range(na):                                                      # front: bronze sheets
+        for j in range(nt):
+            a0,a1,t0,t1=i/na,(i+1)/na,j/nt,(j+1)/nt; n=fn((a0+a1)/2); k.add([face(a,t)-n*.08 for a,t in((a0,t0),(a1,t0),(a1,t1),(a0,t1))],[(0,1,2,3)],"shell_joint"); e,g=.0006,.0016; k.add([face(a,t)+n*o for a,t,o in((a0+e,t0+g,.04),(a1-e,t0+g,.04),(a1-e,t1-g,0),(a0+e,t1-g,0))],[(0,1,2,3)],f"shell_{r.choice(4,p=(.4,.25,.2,.15))}")
+    for i,(t,x0,x1) in enumerate((("CREU GWIR IN THESE STONES",.05,.955),("FEL GWYDR HORIZONS",.05,.945),("O FFWRNAIS AWEN SING",.06,.935))):      # the words are windows
+        g=text_poly(t,1.0,space=1.0); b=g.bounds; h=.225; z0=.70-.285*i; g=shapely.transform(g,lambda p:np.column_stack([x0+(p[:,0]-b[0])/(b[2]-b[0])*(x1-x0),z0+(p[:,1]-0)/.70*h]))
+        for o,m,q in((.10,"shell_frame",g.buffer(.0028,join_style=2)),(.15,"shell_letter",g)):
+            for p in polys(shapely.segmentize(q,.015)): v,T=earcut(p); k.add([face(a,t_)+fn(a)*o for a,t_ in v],T,m)
+    ns,nj=54,64; J=np.linspace(0,1,nj+1); Sx=np.linspace(0,1,ns+1)
+    def front(j): return face(0,j/.17) if j<.17 else (face(1,(1-j)/.17) if j>.83 else top((j-.17)/.66))
+    P0=np.array([front(j) for j in J]); sm=lambda t:np.clip(t,0,1)**2*(3-2*np.clip(t,0,1))
+    def body(s):
+        zc=21.4+15.8*math.sin(pi/2*min(s/.66,1.)) if s<.66 else 37.2-5.5*((s-.66)/.34)**2; zr=5.4+13.6*float(sm(s/.55)); w=26.6-1.6*float(sm((s-.7)/.3)); th=pi*J; C=np.cos(th); E=np.column_stack([np.zeros(nj+1),c+1.6+w*np.sign(C)*np.abs(C)**.62,zr+(zc-zr)*np.abs(np.sin(th))**.72]); b=float(sm(s/.42)); q=(1-b)*(P0+np.array((0,0,zc-21.4)))+b*E; q[:,0]=P0[:,0]*(1-s)+X1*s; return q
+    B=np.array([body(s) for s in Sx]); ctr=np.array((1020.,c,14.))
     for i in range(ns):
-        u0,u1=U[i],U[i+1]; lo=lift((u0+u1)/2)
-        for j in range(len(Z)-1):
-            z0,z1=Z[j],Z[j+1]
-            if z1<=lo+.3: continue
-            z0=max(z0,lo); a=np.array((u0,u1,u1,u0)); z=np.array((z0,z0,z1,z1)); B=S.pt(a,z,-.09); k.add(B,[(0,1,2,3)],"shell_joint"); du,dz=.028,.028; a=np.array((u0+du,u1-du,u1-du,u0+du)); z=np.array((z0+dz,z0+dz,z1-dz,z1-dz)); k.add(S.pt(a,z,np.array((.05,.05,0,0))),[(0,1,2,3)],f"shell_{r.choice(4,p=(.4,.25,.2,.15))}")
-    top=S.pt(U[:-1],np.full(ns,Z[-1])); k.add(np.vstack([top,[[*S.c,S.H+.02]]]),[(i,(i+1)%ns,ns) for i in range(ns)],"shell_0")
-    # rolled lip along the lower edge, soffit, glazed foyer
-    e=[tuple(S.pt([u],[max(lift(u),.05)],.05)[0]) for u in np.linspace(-30,30,61)]; tube(k,e,.22,"shell_1",7)
-    inner=[tuple(S.c+(np.array(S.pt([u],[0.1])[0][:2])-S.c)*.90) for u in np.linspace(-29.5,29.5,41)]
-    for i in range(40):
-        u0,u1=np.linspace(-29.5,29.5,41)[[i,i+1]]; a,b=S.pt([u0,u1],[max(lift(u0),.1),max(lift(u1),.1)],-.1); p,q=inner[i],inner[i+1]; h=8.0; k.add([a,(*p,h),(*q,h),b],[(0,1,2,3)],"strata_wood"); f=Fr(p,q); curtain(k,f,.35,h,w=1.5,rows=3,m="clear_glass")
+        for j in range(nj):
+            q=np.array([B[i,j],B[i,j+1],B[i+1,j+1],B[i+1,j]]); n=np.cross(q[1]-q[0],q[3]-q[0]); l=np.linalg.norm(n)
+            if l<1e-4: continue
+            n/=l; m=q.mean(0)
+            if n@(m-ctr)<0: q=q[::-1]; n=-n
+            k.add(q-n*.08,[(0,1,2,3)],"shell_joint"); k.add(m+(q-m)*.972+n*np.array((0,0,.03,.03))[:,None],[(0,1,2,3)],f"shellb_{r.choice(4,p=(.35,.25,.2,.2))}")
+    for i in range(ns):                                                      # pale boarded walls under the rim, and the back
+        for j in(0,-1): p,q=B[i,j],B[i+1,j]; s=1 if j==0 else -1; k.add([(p[0],p[1]-s*.6,4.),(q[0],q[1]-s*.6,4.),(q[0],q[1]-s*.6,q[2]+.4),(p[0],p[1]-s*.6,p[2]+.4)],[(3,2,1,0) if j==0 else (0,1,2,3)],"fly_tower") if Sx[i]>.12 else None
+    b_=[(X1-.1,y,z) for _,y,z in B[-1]]; k.add(b_+[(X1-.1,b_[-1][1],-1),(X1-.1,b_[0][1],-1)],[tuple(range(nj+3)),tuple(range(nj+3))[::-1]],"fly_tower"); [tube(k,[tuple(p) for p in L_],.17,"shell_1",6) for L_ in([face(a,1) for a in np.linspace(0,1,30)],[face(a,0) for a in np.linspace(0,1,30)],[face(0,t) for t in(0,1)],[face(1,t) for t in(0,1)])]
+    A_=np.linspace(0,1,41); inner=[tuple((bot(a)+np.array((3.2,0,0)))[:2]) for a in A_]; h=6.2
+    for i in range(40):                                                      # soffit and glazed foyer
+        a,b=bot(A_[i]),bot(A_[i+1]); p,q=inner[i],inner[i+1]; k.add([tuple(a),(*p,h),(*q,h),tuple(b)],[(0,1,2,3),(3,2,1,0)],"strata_wood"); f=Fr(p,q); curtain(k,f,.35,h,w=1.5,rows=3,m="clear_glass")
         if 15<=i<=24: rbox(k,f,.1,f.L-.1,.3,3.0,.1,.22,"door_bronze"); rel(k,f,sbox(.22,.45,f.L-.22,2.8),.2,.24,"window")
-    k.prism(Polygon([tuple(S.pt([u],[.05])[0][:2]) for u in np.linspace(-31,31,50)]+inner[::-1]).buffer(1.2),-.8,.33,"senedd_slate")
-    k.prism(Polygon(inner).buffer(-.3),.3,.36,"senedd_cedar"); I2=[tuple(S.c+(np.array(q)-S.c)*.84) for q in inner]; [k.add([(*a,.36),(*b,.36),(*b,8.),(*a,8.)],[(0,1,2,3)],"strata_wood") for a,b in zip(I2,I2[1:])]; [k.add([(*a,4.2),(*c_,4.2),(*d_,4.2),(*b,4.2)],[(0,1,2,3),(3,2,1,0)],"clock_white") for a,b,c_,d_ in zip(I2,I2[1:],[tuple(S.c+(np.array(q)-S.c)*.955) for q in inner],[tuple(S.c+(np.array(q)-S.c)*.955) for q in inner][1:])]
-    # lettering: windows cut in the shape of the words
-    for x0,lines in((-20.6,("CREU GWIR","FEL GWYDR","O FFWRNAIS","AWEN")),(2.4,("IN THESE","STONES","HORIZONS","SING"))):
-        for i,t in enumerate(lines):
-            g=text_poly(t,3.2); z0=18.6-3.25*i
-            for o,m,q in((.12,"shell_frame",g.buffer(.13,join_style=2)),(.17,"shell_letter",g)):
-                for p in polys(shapely.segmentize(q,.8)): v,T=earcut(p); k.add(S.pt(x0+v[:,0],z0+v[:,1],o),T,m)
+    back=lambda d,z0,z1,m:[k.add([(a[0]+d,a[1],z0),(b[0]+d,b[1],z0),(b[0]+d,b[1],z1),(a[0]+d,a[1],z1)],[(0,1,2,3)],m) for a,b in zip(inner,inner[1:])]
+    k.prism(Polygon([(x-4.5,y) for x,y in inner]+[(1002,inner[-1][1]),(1002,inner[0][1])]).buffer(.2),-.8,.33,"senedd_slate"); k.prism(Polygon([(x+.1,y) for x,y in inner]+[(1002,inner[-1][1]),(1002,inner[0][1])]).buffer(-.05),.3,.36,"senedd_cedar"); back(9.,.36,h,"strata_wood")
+    for x0,y0 in((1002,inner[-1][1]),(1002,inner[0][1])): p=inner[-1] if y0==inner[-1][1] else inner[0]; f=Fr(p,(x0,y0)) if y0<c else Fr((x0,y0),p); curtain(k,f,.35,h,w=1.5,rows=3,m="bay_glass")
     k.finish(col)
-    t=K("wmc_tower",(0,0),0,G); t.bx(1040,-1348.8,20,33,25,17.0,"fly_tower",0,top="roof_metal"); t.bx(1040,-1348.8,36.6,33.6,25.6,.5,"shell_joint"); t.bx(1040,-1348.8,20,42,33,9.4,"fly_tower",0,top="roof_metal"); t.bx(1033,-1343,37.1,6,4,1.8,"roof_metal"); t.bx(1046,-1354,37.1,5,5,1.3,"roof_metal"); t.finish(col)
-    w=K("wmc_strata",(0,0),0,G); A=foot("022d8b60"); hi=A.intersection(sbox(980,-1424,1070,-1370)).buffer(-.6,join_style=2); strata(w,A,-1.2,14.2,1); A_=A.buffer(.3,join_style=2); w.prism(A_,14.2,14.5,"strata_3",top="roof_flat"); up=max(polys(hi.buffer(-3,join_style=2)),key=lambda q:q.area); strata(w,up,14.5,22.4,2,wood=.22); w.prism(up.buffer(.5,join_style=2),22.4,22.9,"lead",top="roof_metal"); plant(w,up,22.9,3)
-    B=foot("fbba6d56"); strata(w,B,-1.2,11.0,5,wood=.2); C_=B.buffer(-2.5,join_style=2); w.prism(C_,11.0,13.4,"fly_tower",top="roof_metal"); w.prism(B.buffer(.2,join_style=2).difference(C_),10.9,11.2,"strata_3",top="roof_flat")
+    w=K("wmc_strata",(0,0),0,G); A=foot("022d8b60"); hi=A.intersection(sbox(980,-1424,1070,-1370)).buffer(-.6,join_style=2); strata(w,A,-1.2,14.2,1,wood=.03); A_=A.buffer(.3,join_style=2); w.prism(A_,14.2,14.5,"strata_3",top="roof_flat"); up=max(polys(hi.buffer(-3,join_style=2)),key=lambda q:q.area); strata(w,up,14.5,21.0,2,wood=.05); w.prism(up.buffer(.5,join_style=2),21.0,21.5,"lead",top="roof_metal"); plant(w,up,21.5,3)
+    B=foot("fbba6d56"); strata(w,B,-1.2,11.0,5,wood=.05); C_=B.buffer(-2.5,join_style=2); w.prism(C_,11.0,13.4,"fly_tower",top="roof_metal"); w.prism(B.buffer(.2,join_style=2).difference(C_),10.9,11.2,"strata_3",top="roof_flat")
     E=foot("d9fa840d"); office(w,ring_(E),4,3.5,"strata_wood","strata_1",win=2.6,hw=1.9,base="strata_3"); w.finish(col)
 def office(k,ring,nf,fh,m,band,win=1.7,hw=1.7,bay=3.2,base=None,roof="roof_flat",par=.9):
     """modern block: strip courses, set-back windows with mullions, coping and roof plant"""
@@ -114,8 +113,9 @@ def senedd(col):
     M=np.array((1054.3,-1509.55)); G=float(ground_z(*M)); D=48.62; F=2.9; k=K("senedd",M,D,G); H0=12.4; uf=56.8; W=21.0; Lg=77.4
     for i in range(14): t=i/13; k.prism(sbox(-8.6+i*.62,-(31.5-i*.72),Lg+.2,W+1.6-i*.1),-2.2 if i==0 else F*i/14-.02,F*(i+1)/14,"senedd_slate")
     k.prism(sbox(8,-W,Lg-1,W-.2),F,F+.06,"senedd_floor")
-    crest=lambda u,v:1.25*(1-(v/W)**2)+.62*np.cos(2*pi*(v)/14.0)*(1-.35*np.clip(u/Lg,0,1))+.9*np.clip((14-u)/22,0,1)**1.6
-    us=np.linspace(-1.5,Lg+.5,80); vs=np.linspace(-W-.6,W+.6,64); A,B=np.meshgrid(us,vs,indexing="ij"); z=F+H0+crest(A,B); nu,nv=A.shape; I=lambda i,j:i*nv+j; T=np.column_stack([A.ravel(),B.ravel(),z.ravel()+.42]); Bt=np.column_stack([A.ravel(),B.ravel(),z.ravel()])
+    crest=lambda u,v:2.0*np.minimum(np.abs(v/W),1.05)**2.8+.28*np.cos(2*pi*v/14.0)*(1-np.minimum(np.abs(v/W),1)**4)+2.7*np.clip((9-u)/11,0,1)**1.7-.4      # tips and front edge turned up, soffit hanging in between; from photographs
+    thick=lambda u,v:.34+1.0*(1-np.minimum(np.abs(v/W),1)**4)*np.clip((u+1.5)/12,0,1)*np.clip((Lg+.5-u)/10,0,1)
+    us=np.linspace(-1.5,Lg+.5,80); vs=np.linspace(-W-.6,W+.6,64); A,B=np.meshgrid(us,vs,indexing="ij"); z=F+H0+crest(A,B); nu,nv=A.shape; I=lambda i,j:i*nv+j; T=np.column_stack([A.ravel(),B.ravel(),z.ravel()+thick(A,B).ravel()]); Bt=np.column_stack([A.ravel(),B.ravel(),z.ravel()])
     Q=[(I(i,j),I(i+1,j),I(i+1,j+1),I(i,j+1)) for i in range(nu-1) for j in range(nv-1)]; k.smooth=True; k.add(T,Q,"senedd_roof")
     hole=lambda q:math.hypot(A.ravel()[q[0]]-uf,B.ravel()[q[0]])<8.0
     k.add(Bt,[q[::-1] for q in Q if not hole(q)],"senedd_cedar"); k.smooth=False
@@ -123,11 +123,11 @@ def senedd(col):
     for a,b in zip(E,E[1:]+E[:1]): k.add([Bt[a],Bt[b],T[b],T[a]],[(0,1,2,3)],"steel_white")
     zc=lambda u,v:F+H0+float(crest(np.float64(u),np.float64(v)))
     # cedar funnel over the debating chamber, lantern and turning wind cowl on the roof
-    lathe(k,uf,0,0,[(4.1,F+1.2),(4.15,F+5.6),(4.7,F+8.2),(6.1,F+10.4),(8.0,F+12.0),(9.3,min(zc(uf+9.3*math.cos(a),9.3*math.sin(a)) for a in np.arange(0,6.28,.3))+.02)],56,"senedd_cedar",merge=True,cap=False); zt=zc(uf,0)+.42
+    lathe(k,uf,0,0,[(4.1,F+1.2),(4.15,F+5.6),(4.7,F+8.2),(6.1,F+10.4),(8.0,F+12.0),(9.3,min(zc(uf+9.3*math.cos(a),9.3*math.sin(a)) for a in np.arange(0,6.28,.3))+.02)],56,"senedd_cedar",merge=True,cap=False); zt=zc(uf,0)+1.35
     lathe(k,uf,0,zt-.6,[(4.6,0),(4.6,1.1),(4.2,1.2)],40,"steel_white"); lathe(k,uf,0,zt+.6,[(4.2,0),(3.4,1.5)],24,"bay_glass",smooth=False); lathe(k,uf,0,zt+2.1,[(3.6,0),(3.6,.18),(2.0,.35),(1.9,1.5),(2.15,1.55),(2.15,1.8)],32,"bay_steel")
     n=22; pr=[]
-    for i in range(9): t=i/8; a=t*1.25; pr.append([(uf-1.2*t-2.0*math.cos(q)*(1-.25*t)*math.cos(a*.6),2.05*(1-.12*t)*math.sin(q),zt+3.9+4.0*t+.9*t*math.cos(q)) for q in 2*pi*np.arange(n)/n])
-    k.smooth=True; k.add([p for R in pr for p in R],[(i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n) for i in range(8) for j in range(n)],"bay_steel"); k.smooth=False; k.add(pr[-1],[tuple(range(n))[::-1]],"black_metal"); k.bx(uf+1.9,0,zt+3.9,1.6,.1,3.4,"bay_steel",0,.5,1)
+    for i in range(9): t=i/8; a=t*1.25; pr.append([(uf-1.5*t-1.9*math.cos(q)*(1-.80*t),1.95*(1-.80*t)*math.sin(q),zt+3.9+5.2*t+.5*t*math.cos(q)) for q in 2*pi*np.arange(n)/n])
+    k.smooth=True; k.add([p for R in pr for p in R],[(i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n) for i in range(8) for j in range(n)],"bay_steel"); k.smooth=False; k.add(pr[-1],[tuple(range(n))[::-1]],"black_metal"); k.bx(uf+1.0,0,zt+3.9,1.6,.1,3.0,"bay_steel",0,.3,1)
     # glass walls, floors and inner core
     g0,g1,gv=9.0,Lg-5,W-4.2; R=[(g0,-gv),(g1,-gv),(g1,gv),(g0,gv)]
     for f in edges(R):
@@ -139,8 +139,7 @@ def senedd(col):
     k.prism(sbox(26,-gv+.6,g1-.4,gv-.6).difference(Point(uf,0).buffer(5.5)),F+4.3,F+4.75,"senedd_cedar",top="senedd_floor"); k.prism(sbox(40,-10,g1-6,10).difference(Point(uf,0).buffer(7)),F,F+4.3,"senedd_slate"); k.bx(33,0,F+.06,1.0,14,1.1,"senedd_cedar"); f=Fr((26,gv-.8),(26,-gv+.8)); curtain(k,f,F+4.75,F+5.85,w=1.5,rows=1)
     for u in(1.6,18,34,50,66):                       # paired steel columns
         for v in((-15.6,-5.2,5.2,15.6) if u<2 else (-19.1,19.1)):
-            for d in(-.32,.32): z1=zc(u,v+d); lathe(k,u,v+d,F-.1,[(.13,0),(.13,.12),(.085,.2),(.115,(z1-F)*.5),(.085,z1-F-.25),(.13,z1-F+.1)],10,"steel_white")
-            for h in(.4,.72): k.bx(u,v,F+(zc(u,v)-F)*h,.09,.8,.09,"steel_white")
+            z1=zc(u,v); h=z1-F; o=(-.5 if u<2 else 0); tube(k,[(u,v,F-.1),(u+o*.3,v,F+h*.2),(u+o*.6,v,F+h*.5),(u+o*.9,v,F+h*.8),(u+o,v,z1+.1)],[.12,.21,.27,.21,.11],"steel_white",14); lathe(k,u,v,F-.05,[(.34,0),(.34,.06)],14,"steel_white"); s=1 if v>0 else -1; k.beam((u+o*.9,v,z1-1.2),(u+3.2,v-s*1.4,F+.1),.025,"bay_steel",5); k.beam((u+o*.9,v,z1-1.2),(u+3.4,v+s*.1,z1-.1),.025,"bay_steel",5)
     f=Fr((g0,3.0),(g0,-3.0)); curtain(k,Fr(f(0,0,1.6)[:2],f(6,0,1.6)[:2]),F,F+3.05,m="clear_glass",w=1.2,rows=1); rbox(k,f,-.1,6.1,F+3.0,F+3.25,0,1.8,"steel_white"); k.finish(col)
     s=K("senedd_flanks",(0,0),0,G)
     for i,h in(("2bbb585e",3.6),("3953cd13",3.3)): p=foot(i); strata(s,p,-1.2,h,7,wood=0,slot=0,big=.7); s.prism(p.buffer(.3,join_style=2),h,h+.18,"senedd_slate")
@@ -180,11 +179,11 @@ def pierhead(col):
     string(k,rg,4.75,.3,.26,tc); string(k,rg,8.95,.26,.2,tc); battlements(k,rg,eav,tc,1.1); k.flat(body.buffer(-.15),eav+.05,"lead"); sloped(k,body.buffer(-.9,join_style=2),eav+.06,1.25,1.0,6.4,"slate","lead")
     E=edges(rg)
     for f in E:                                              # gabled dormers breaking through the parapet
-        for t in((.2,.8) if f.L>25 else (.5,)):
+        for t in(() if f.L>25 else (.5,)):
             a=f.L*t; w=3.3; z=eav; g=Polygon([(a-w/2,z-.4),(a+w/2,z-.4),(a+w/2,z+2.6),(a+w/2-.5,z+2.6),(a,z+5.3),(a-w/2+.5,z+2.6),(a-w/2,z+2.6)]); o=(a,z+.6,1.5,2.0,"round"); rel(k,f,g.difference(Polygon(opoly(*o))),-.5,.3,br); surround(k,f,o,.26,.42,tc); w_=Fr(f(0,0,-.1)[:2],f(f.L,0,-.1)[:2]); rel(k,w_,Polygon(opoly(*o,g=.1)),-.02,.02,"window")
             for s in(-1,1): tube(k,[f(a+s*(w/2-.35),z+2.7,.0),f(a,z+5.45,.0)],.17,tc,6)
             q=f(a,0,-2.6); k.gable(q[0],q[1],z+2.0,4.6,w-.6,2.7,"slate",f.r+pi/2,br); q=f(a,0,.0); lathe(k,q[0],q[1],z+5.3,[(.2,0),(.3,.2),(.12,.4),(.26,.7),(.03,1.4)],8,tc)
-    for x,y in((1004.5,-1484),(1016.5,-1483.5),(1005.3,-1500),(1017.2,-1499.5),(1010.4,-1491.8)):   # clusters of tall hexagonal chimneys
+    for x,y in((1004.5,-1484),(1016.5,-1483.5),(1005.3,-1500),(1017.2,-1499.5),(1010.4,-1496)):   # clusters of tall hexagonal chimneys
         k.bx(x,y,eav+1,2.6,1.4,5.6,br); k.bx(x,y,eav+6.6,2.9,1.7,.35,tc)
         for j in(-.8,0,.8): lathe(k,x+j,y,eav+6.9,[(.36,0),(.36,.3),(.27,.4),(.27,2.5),(.42,2.75),(.42,3.0),(.3,3.05)],6,tc,smooth=False)
     tx,ty=1011.4,-1513.2; s=6.6; H=22.5; sq=rect(tx,ty,s,s,math.radians(-1.7)); sq=shapely.geometry.polygon.orient(sq,1.0); tr=ring_(sq)          # clock tower
@@ -193,14 +192,16 @@ def pierhead(col):
         for o in ops: d=o[1]<1; glaze(k,f,o,.45,2,4,"door_bronze" if d else "window","dark_frame",tc,.07); surround(k,f,o,.36,.2,tc,sill=not d)
         for a in(.42,s-.42): rbox(k,f,a-.42,a+.42,-1.4,H,0,.32,br); [rbox(k,f,a-.48,a+.48,z,z+.35,0,.42,tc) for z in(.7,4.9,9.7,15.2)]
         for z in(4.75,9.8,15.3): rbox(k,f,0,s,z,z+.4,0,.24,tc)
-        rel(k,f,sbox(s/2-2.1,15.9,s/2+2.1,20.9),0,.1,tc); clock(k,Fr(f(0,0,.1)[:2],f(s,0,.1)[:2]),18.4,1.62)
+        rel(k,f,sbox(s/2-2.1,15.9,s/2+2.1,20.9),0,.1,tc); clock(k,Fr(f(0,0,.1)[:2],f(s,0,.1)[:2]),18.4,1.3)
         for j in range(9): a=.5+j*(s-1)/8; rbox(k,f,a-.14,a+.14,H-1.0,H-.3,0,.5,tc)                              # corbels
-    string(k,tr,H-.3,.4,.55,tc); big=ring_(shapely.geometry.polygon.orient(sq.buffer(.45,join_style=2),1.0)); battlements(k,big,H+.1,tc,1.5,.8,.4,.05); k.flat(sq.buffer(.4),H+.12,"lead"); c=sq.centroid; k.bx(c.x,c.y,H+.1,3.6,3.6,1.6,br,math.radians(-1.7)); k.hip(c.x,c.y,H+1.7,4.0,4.0,3.4,"slate",math.radians(-1.7)); lathe(k,c.x,c.y,H+5.0,[(.12,0),(.2,.3),(.05,.5),(.03,2.6)],8,"black_metal")
-    for x,y in big: lathe(k,x,y,H-1.6,[(.12,0),(.75,1.2),(.75,3.6),(.9,3.7),(.9,4.0),(.62,4.05),(.04,6.4)],8,tc,smooth=False)
+    string(k,tr,H-.3,.4,.55,tc); big=ring_(shapely.geometry.polygon.orient(sq.buffer(.45,join_style=2),1.0)); battlements(k,big,H+.1,tc,1.5,.8,.4,.05); k.flat(sq.buffer(.4),H+.12,"lead"); c=sq.centroid; lathe(k,c.x,c.y,H+.1,[(2.3,0),(2.3,1.3),(2.55,1.35),(2.05,2.2),(1.25,4.3),(.55,6.4),(.10,8.0)],8,"slate",rot=pi/8,smooth=False); lathe(k,c.x,c.y,H+8.0,[(.10,0),(.24,.25),(.10,.5),(.07,.8),(.16,1.0),(.03,1.3),(.02,2.6)],8,"black_metal"); k.beam((c.x-.35,c.y,H+9.6),(c.x+.35,c.y,H+9.6),.03,"black_metal",4)
+    for x,y in big: lathe(k,x,y,H-1.6,[(.12,0),(.66,1.2),(.66,3.5),(.76,3.6),(.76,3.8),(.3,3.95)],8,tc,smooth=False)
     def turret(x,y,r,h,cone,n=16): lathe(k,x,y,-1.4,[(r,0),(r,h+1.4)],n,br,smooth=n>8); [lathe(k,x,y,z,[(r+.02,0),(r+.2,.12),(r+.2,.34),(r+.02,.4)],n,tc) for z in(.9,4.8,9.0,h-.4)]; lathe(k,x,y,h,[(r+.35,0),(r+.3,.15),(.04,cone)],n,"slate",smooth=n>8); lathe(k,x,y,h+cone-.1,[(.1,0),(.16,.2),(.02,1.2)],8,tc); [k.bx(x+(r+.0)*math.cos(a),y+(r)*math.sin(a),z,.16,.5,1.7,"window",a) for z in(1.9,6.3,10.4) for a in np.arange(0,2*pi,pi/3)]
     turret(1001.8,-1513.7,1.95,14.2,5.4); q=shapely.geometry.polygon.orient(foot("69c7e863",.1),1.0); 
     for f in edges(ring_(q)): o=[(f.L/2,10.4,1.2,2.2,"round")] if f.L>2 else []; wall(k,f,eav-1,14.6,o,br); [glaze(k,f,e,.3,2,3,"window","dark_frame",tc) or surround(k,f,e,.25,.14,tc) for e in o]
-    battlements(k,ring_(q),14.6,tc,1.0,.7); k.flat(q,14.62,"lead"); k.finish(col)
+    battlements(k,ring_(q),14.6,tc,1.0,.7); k.flat(q,14.62,"lead"); c=q.centroid; k.bx(c.x,c.y,14.6,4.0,3.4,.8,br); k.hip(c.x,c.y,15.4,4.5,3.8,5.6,"slate",0); lathe(k,c.x,c.y,20.9,[(.1,0),(.22,.25),(.05,.5),(.02,1.8)],8,"black_metal")
+    turret(1015.6,-1516.6,1.35,11.6,4.6,12); lathe(k,1006.6,-1516.4,-1.4,[(1.0,0),(1.0,13.0)],8,br,smooth=False); lathe(k,1006.6,-1516.4,11.6,[(1.25,0),(1.2,.15),(.04,4.2)],8,"slate",smooth=False)
+    x,y=1002.0,-1507.0; k.bx(x,y,eav-1,3.0,3.0,3.2,br); k.hip(x,y,eav+2.2,3.5,3.5,3.6,"slate",0); k.finish(col)
 
 # ====================================================================== Roald Dahl Plass and sculptures
 def plass_rings():
@@ -227,7 +228,7 @@ def plass(col):
     for i in range(5): k.prism(EL(1-i*.2).difference(EL(1-i*.2-.022)),fl-.05,fl+.02,"granite")           # paving rings in the bowl
     for b,p in buildings_near(960,-1445,45):
         if .8<p.area<2 and Polygon(O).buffer(2).contains(p.centroid):
-            x,y=p.centroid.x,p.centroid.y; z=fl-.2; lathe(k,x,y,z,[(.62,0),(.62,.5),(.42,.6),(.34,.7),(.30,6.2),(.44,6.3),(.44,6.45)],14,"bay_steel"); lathe(k,x,y,z+6.45,[(.33,0),(.33,1.9)],12,"lamp_glass"); lathe(k,x,y,z+8.35,[(.46,0),(.46,.12),(.05,.5)],14,"bay_steel"); [k.beam((x+.4*math.cos(a),y+.4*math.sin(a),z+6.4),(x+.4*math.cos(a),y+.4*math.sin(a),z+8.4),.03,"bay_steel",5) for a in np.arange(0,2*pi,pi/3)]
+            x,y=p.centroid.x,p.centroid.y; z=fl-.2; lathe(k,x,y,z,[(.66,0),(.66,.35),(.55,.42),(.52,7.4)],18,"plass_pillar"); lathe(k,x,y,z+7.4,[(.56,0),(.56,.55)],18,"bay_steel"); lathe(k,x,y,z+7.95,[(.40,0),(.40,1.5)],14,"lamp_glass"); lathe(k,x,y,z+9.45,[(.56,0),(.56,.12),(.3,.2)],18,"bay_steel"); [k.beam((x+.5*math.cos(a),y+.5*math.sin(a),z+7.9),(x+.5*math.cos(a),y+.5*math.sin(a),z+9.5),.035,"bay_steel",5) for a in np.arange(0,2*pi,pi/3)]
     k.finish(col)
 def water_tower(col):
     p=foot("ef16c5ea",.05); G=float(ground_z(948.3,-1386.4)); k=K("water_tower",(0,0),0,G); c=np.array((949.5,-1386.4)); H=21.0; n=30

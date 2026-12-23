@@ -6,7 +6,7 @@ from common import *
 IDS=["0a829b1e-bb5c-4abb-95b0-afedd660892b","36a728b9-283a-4433-84eb-fcef68dd8646","a5aa6f1d-45cd-48c8-bef0-83e575f03182"]
 Q=np.array([738.,-1837.]); _a=math.radians(-17.45); X=np.array([math.cos(_a),math.sin(_a)]); Y=np.array([-X[1],X[0]])
 W=lambda x,y:Q+x*X+y*Y
-G=7.2; FL=G+.45; HG=4.6; HF=3.05; NF=6                      # ground storey, bedroom storeys
+G=7.2; FL=G+.45; HG=4.6; HF=3.05; NF=8                      # ground storey, bedroom storeys
 ZR=FL+HG+NF*HF                                             # main roof level
 ZF=[FL+HG+i*HF for i in range(NF+1)]
 def P(x,y,z): return (*W(x,y),z)
@@ -45,8 +45,8 @@ def rail(mb,pts,z,step=1.25,h=1.1,glass=True):
             for i in range(n): pl.pane(mb,i*L/n+.05,(i+1)*L/n-.05,.09,h-.12,0,"hotel_balustrade")
         mb.beam((*p,z+h),(*q,z+h),.026,"steel",6)
 def sail_z(x,y):
-    """underside of the crest roof: gull wings rising to the tips, beak lifting towards the bay"""
-    t=np.minimum(np.abs(y)/18.0,1.1); return ZR+3.7+6.0*t**1.75-.035*np.maximum(x-6,0)*t*2.2+.0022*np.maximum(x-20,0)**2
+    """underside of the crest roof: it climbs from the entrance tip in one curve like a breaking wave, wing tips lifted a little (from photographs)"""
+    t=np.minimum(np.abs(y)/18.0,1.1); u=np.clip((np.asarray(x,float)+3)/23,0,1); return ZR+2.2+6.6*np.sin(u*np.pi/2)**1.1-.012*np.maximum(x-22,0)**2+2.0*t**2*(1-.5*u)
 
 def build(col):
     b=mat("hotel_balustrade",(176,198,198),.05,0,kind=None); n=next(k for k in b.node_tree.nodes if k.type=="BSDF_PRINCIPLED"); n.inputs["Alpha"].default_value=.32
@@ -137,9 +137,21 @@ def build(col):
     for s in(-1,1):                                                              # raking struts out to the wing tips
         for bx,by,tx,ty in((8,14.6,6.8,17.6),(8,14.6,13.5,17.2),(18,13.2,19.5,15.6),(18,13.2,25,13.4),(26.5,9.8,30.4,9.8)):
             cr.beam(P(bx,by*s,ZR),P(tx,ty*s,float(sail_z(tx,ty))+.05),.085,"steel_white",8)
-    mz=ZR+3.2; cr.frustum(*W(33.0,0),ZR,ZR+17.5,.27,.07,"steel_white",12)                  # mast at the tail of the crest
-    for s in(-1,1): cr.beam(P(33,0,ZR+15.8),P(12,17.3*s,float(sail_z(12,17.3))+.2),.022,"steel",5); cr.beam(P(33,0,ZR+15.8),P(27,12.6*s,float(sail_z(27,12.6))+.2),.022,"steel",5)
-    cr.beam(P(33,0,ZR+15.8),P(43.5,0,float(sail_z(43.5,0))+.2),.022,"steel",5)
+    if 0: cr.frustum(*W(33.0,0),ZR,ZR+17.5,.27,.07,"steel_white",12)                  # mast at the tail of the crest
+    for s in(): cr.beam(P(33,0,ZR+15.8),P(12,17.3*s,float(sail_z(12,17.3))+.2),.022,"steel",5); cr.beam(P(33,0,ZR+15.8),P(27,12.6*s,float(sail_z(27,12.6))+.2),.022,"steel",5)
+    for x in np.arange(1.0,33,2.3):                                                # white lattice ribs carrying the roof past the walls
+        ys=[y for y in np.arange(-18.4,18.5,.4) if out.contains(shapely.Point(*W(x,y)))]
+        if len(ys)<4: continue
+        for a,c in zip(ys[::3],ys[3::3]): z0=float(sail_z(x,a)); z1=float(sail_z(x,c)); cr.beam(P(x,a,z0-.55),P(x,c,z1-.55),.07,"steel_white",5); cr.beam(P(x,a,z0-.55),P(x,c,z1),.045,"steel_white",4)
+    # curved corner balconies stacked at the prow, and the stepped glass wings either side of the entrance
+    for s in(-1,1):
+        for k in range(1,NF+1):
+            z=ZF[k-1]; c=W(51.0,8.1*s); r=3.1 if k%2 else 2.7; D=Polygon([(c[0]+r*math.cos(t),c[1]+r*math.sin(t)) for t in np.linspace(0,2*math.pi,33)[:-1]]); D=max(polys(D.difference(body)),key=lambda g:g.area); bl.prism(D,z-.28,z,wh,top="paving",bottom=True); a=shapely.get_coordinates(D.exterior); a=[p for p in a if body.distance(shapely.Point(p))>.15]
+            a=sorted(a,key=lambda p:(math.atan2(*(p-c)[::-1])-math.atan2(*(X))+math.pi)%(2*math.pi)); rail(bl,a,z,1.0)
+        for x0_,x1_,y0_,y1_,k in((-2.2,10,17.5,30.0,3),(-2.8,8,14.5,25.0,5)):
+            B=shapely.geometry.polygon.orient(poly([(x0_,y0_*s),(x1_,y0_*s),(x1_,y1_*s),(x0_,y1_*s)]),1.0); R=[np.array(q) for q in B.exterior.coords]; mb.prism(B.buffer(-.4),FL,ZF[k],"glass_dark",top="roof_flat")
+            for j in range(k+1):
+                z0=FL if j==0 else ZF[j-1]; z1=ZF[j]; [curtain(gl,[p,q],z0+(.0 if j==0 else .75),z1-.3,1.45,()) for p,q in zip(R,R[1:])]; mb.prism(B.buffer(.12,join_style=2),z1-.32,z1+.75,wh,bottom=True)
     # plant on the east roof
     for x,y,l,w_,h in((42,4.4,4.2,2.6,1.5),(42,-4.4,4.2,2.6,1.5),(46.5,0,1.8,3.0,1.1)): mb.box(*W(x,y),ZR,l,w_,h,"hotel_grey",_a,top="roof_metal")
     # ================= podium

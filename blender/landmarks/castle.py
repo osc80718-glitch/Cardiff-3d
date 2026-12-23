@@ -10,9 +10,9 @@ import random, shapely.affinity
 G = 12.3
 # ---- castle materials: name -> (sRGB, roughness, metallic, texture kind)
 OWN = {
- "castle_lias": ((150,142,124),.93,0,"rubble"), "castle_roman": ((126,118,102),.95,0,"rubble"), "castle_red": ((136,82,68),.9,0,"ashlar"),
- "castle_ashlar": ((172,160,136),.88,0,"ashlar"), "castle_dress": ((186,174,149),.88,0,"plain"), "castle_keep": ((138,133,119),.95,0,"rubble"), "castle_keep_top": ((118,116,98),.95,0,"ground"),
- "castle_slate": ((78,80,86),.6,0,"slate"), "castle_lead": ((124,130,133),.5,.3,"ribs"), "castle_leadp": ((112,118,121),.5,.3,"plain"),
+ "castle_lias": ((166,162,146),.93,0,"ashlar"), "castle_brown": ((112,97,76),.95,0,"rubble"), "castle_tile": ((150,66,48),.8,0,"plain"), "castle_shutter": ((84,86,104),.7,0,"boards"), "castle_roman": ((122,110,90),.95,0,"rubble"), "castle_red": ((136,82,68),.9,0,"ashlar"),
+ "castle_ashlar": ((119,101,76),.88,0,"ashlar"), "castle_dress": ((146,130,102),.88,0,"plain"), "castle_keep": ((172,165,146),.95,0,"rubble"), "castle_keep_top": ((118,116,98),.95,0,"ground"),
+ "castle_slate": ((78,80,86),.6,0,"slate"), "castle_lead": ((152,160,166),.42,.45,"ribs"), "castle_leadp": ((136,142,147),.5,.3,"plain"),
  "castle_oak": ((94,76,60),.8,0,"boards"), "castle_animal": ((172,164,146),.9,0,"plain"),
  "castle_blue": ((52,72,112),.6,0,"plain"), "castle_scarlet": ((136,54,46),.65,0,"plain"), "castle_green": ((62,96,70),.65,0,"plain"), "castle_white": ((214,208,192),.7,0,"plain"),
  "castle_gilt": ((190,150,72),.38,.75,"plain"), "castle_skin": ((190,156,130),.75,0,"plain"), "castle_turf": ((90,110,58),.95,0,"ground"), "castle_turf_d": ((80,98,52),.95,0,"ground"),
@@ -436,13 +436,13 @@ def shield(mb,F,s,z,w,h,c1,c2,o=.07):
     mb.lpoly(F,P,o,c1); mb.lrim(F,r[::-1],o,0,"castle_dress"); mb.lpoly(F,P.intersection(LineString([(s-w,z+h*1.05),(s+w,z+h*.15)]).buffer(w*.13)),o+.012,c2)
     R=P.difference(P.buffer(-.055)); mb.lpoly(F,R,o+.03,"castle_gilt"); mb.lrim(F,r[::-1],o+.03,o,"castle_gilt")
 def build_south(col):
-    mb=CB("castle_south_gate"); S="castle_lias"
+    mb=CB("castle_south_gate"); S="castle_brown"
     blk=Polygon([(-205.7,495.1),(-196.8,497.1),(-198.8,505.8),(-207.6,503.7)]); wing=Polygon([(-211.4,493.7),(-205.7,495.1),(-207.2,501.5),(-212.8,500.2)]); ann=Polygon([(-204.7,504.4),(-198.8,505.8),(-199.8,509.2),(-205.5,509.0)])
     tur=ngon(-200.4,506.9,2.0); bar=Polygon([(-190.3,498.3),(-185.3,499.4),(-183.6,502.1),(-184.6,505.0),(-185.8,510.2),(-192.8,508.6)])
     MASS.extend([(blk,G+16.5),(wing,G+9),(ann,G+8),(tur,G+20),(bar,G+13.5),(Polygon([(-196.8,497.4),(-190.4,498.9),(-191.5,503.5),(-197.8,501.9)]),G+9.8)]); z0=G-.6
     def tower(p,h,rows,bt=.45,**k):
         mb.batter(p,z0,G+2.6,bt,S,"castle_dress"); mb.block(p,z0,G+h,S,rows); mb.quoins(p,G+2.7,G+h-.2); mb.band(p,G+h-.16,.24,.16); mb.battle(grow(p,.06),G+h,S,**k)
-    tower(blk,16.2,[(4.2,.18,1.5,"loop",1,3.6),(7.6,.95,1.9,"pointed",2,4.2),(11.8,.95,1.9,"pointed",2,4.2)],mw=1.35,gw=.75,h0=.9,hm=1.0,loop=True)
+    tower(blk,17.4,[(4.2,.18,1.5,"loop",1,3.6),(7.6,.95,1.9,"pointed",2,4.2),(11.8,.95,1.9,"pointed",2,4.2)],mw=1.35,gw=.75,h0=.9,hm=1.0,loop=True)
     mb.band(blk,G+6.7,.18,.12); mb.band(blk,G+10.9,.18,.12)
     tower(wing,8.6,[(2.9,.8,1.5,"pointed",2,3.0),(5.9,.18,1.2,"loop",1,2.6)],mw=1.2,gw=.7); mb.block(ann,z0,G+8.0,S,[(2.6,.7,1.4,"pointed",1,3)]); mb.battle(ann,G+8.0,S,mw=1.1,gw=.7)
     mb.block(tur,z0,G+19.2,S,[(6,.14,1.2,"loop",1,3,{"f":.1}),(12,.14,1.2,"loop",1,3,{"f":.1}),(17.2,.4,1.3,"pointed",1,3,{"f":.1})]); mb.quoins(tur,G,G+19,w=.45); mb.band(tur,G+19.0,.24,.16); mb.battle(grow(tur,.05),G+19.2,S,h0=.6,hm=.75,t=.35,mw=.7,gw=.45)
@@ -473,14 +473,16 @@ def build_south(col):
     mb.finish(col)
 
 # ---------------------------------------------------------------- south and west curtain (Burges, medieval manner) with roofed wall-walk
-def covered_wall(mb,out,inn,h=6.6):
+def covered_wall(mb,out,inn,h=6.6,top=2.35):
     """battlemented wall with arrow loops; a slate-roofed timber gallery runs along the walk behind the merlons"""
-    body=Polygon(list(out)+list(inn)[::-1]).buffer(0); z0=base_z(body)-1; z=G+h; mb.flat(body,z,"paving_dark"); S="castle_lias"
+    body=Polygon(list(out)+list(inn)[::-1]).buffer(0); z0=base_z(body)-1; z=G+h; mb.flat(body,z,"paving_dark"); S="castle_brown"
     for p,q in zip(out,out[1:]):
         p,q=np.array(p,float),np.array(q,float); L=float(np.hypot(*(q-p))); n=max(1,int(L/6.5)); F=mb.frame(p,q)
         mb.wface(p,q,z0,z,S,[dict(s=L*(i+.5)/n,z=G+2.9,w=.15,h=1.7,k="loop",f=.16) for i in range(n)])
         mb.add([F(0,z0,.75),F(L,z0,.75),F(L,G+2.3,0),F(0,G+2.3,0)],[(0,1,2,3)],S); mb.lbar(F,0,L,G+2.26,G+2.42,0,.09,"castle_dress"); mb.lbar(F,0,L,z-.15,z+.07,0,.14,"castle_dress")
-        mb.crenel(p,q,z,S,h0=1.0,hm=1.05,t=.5,mw=1.55,gw=.75,loop=True)
+        mb.wface(p,q,z,z+top,S,[])
+        m=max(1,int(L/2.7)); mb.beam(F(0,z+top+.02,.42),F(L,z+top+.02,.42),.07,"black_metal",6)
+        for i in range(m): x=L*(i+.5)/m; mb.add([F(x-.52,z+top-1.45,.34),F(x+.52,z+top-1.45,.34),F(x+.42,z+top-.02,.10),F(x-.42,z+top-.02,.10),F(x-.52,z+top-1.45,.26),F(x+.52,z+top-1.45,.26),F(x+.42,z+top-.02,.02),F(x-.42,z+top-.02,.02)],[(0,1,2,3),(1,0,4,5),(0,3,7,4),(2,1,5,6)],"castle_shutter")
     I=list(inn)[::-1]
     for p,q in zip(I,I[1:]):
         p,q=np.array(p,float),np.array(q,float); L=float(np.hypot(*(q-p))); mb.wface(p,q,z0,z,S,[]); F=mb.frame(p,q)
@@ -489,13 +491,13 @@ def covered_wall(mb,out,inn,h=6.6):
         for i in range(n+1): x=L*i/n; mb.lbar(F,max(0,x-.09),min(L,x+.09),z,z+2.25,-.2,0,"castle_oak")
         t=float(LineString(out).distance(Point((p+q)/2)))-.6
         for i in range(n):
-            a,b=L*i/n,L*(i+1)/n; mb.add([F(a,z+2.3,.3),F(b,z+2.3,.3),F(b,z+3.75,-t*.72),F(a,z+3.75,-t*.72),F(b,z+2.35,-t),F(a,z+2.35,-t)],[(0,1,2,3),(3,2,4,5),(1,0,5,4)],"castle_slate")
-        mb.add([F(0,z+2.3,.3),F(0,z+3.75,-t*.72),F(0,z+2.35,-t)],[(0,1,2)],"castle_oak"); mb.add([F(L,z+2.3,.3),F(L,z+2.35,-t),F(L,z+3.75,-t*.72)],[(0,1,2)],"castle_oak")
-        mb.beam(F(0,z+3.76,-t*.72),F(L,z+3.76,-t*.72),.09,"castle_leadp",6); mb.beam(F(0,z+2.26,.36),F(L,z+2.26,.36),.06,"black_metal",6)
+            a,b=L*i/n,L*(i+1)/n; mb.add([F(a,z+2.3,.3),F(b,z+2.3,.3),F(b,z+4.5,-t*.55),F(a,z+4.5,-t*.55),F(b,z+top,-t-1.05),F(a,z+top,-t-1.05)],[(0,1,2,3),(3,2,4,5),(1,0,5,4)],"castle_slate")
+        mb.add([F(0,z+2.3,.3),F(0,z+4.5,-t*.55),F(0,z+top,-t-1.05)],[(0,1,2)],S); mb.add([F(L,z+2.3,.3),F(L,z+top,-t-1.05),F(L,z+4.5,-t*.55)],[(0,1,2)],S)
+        mb.beam(F(0,z+4.5,-t*.55),F(L,z+4.5,-t*.55),.11,"castle_tile",6); [mb.box(*F(x,0,-t*.55)[:2],z+4.55,.3,.12,.2,"castle_tile",math.atan2(*(q-p)[::-1])) for x in np.arange(.3,L,.6)]; mb.beam(F(0,z+2.26,.36),F(L,z+2.26,.36),.06,"black_metal",6)
 
 # ---------------------------------------------------------------- west range
 def turret(mb,x,y,r,z0,h,m,cap=0.,rows=(),n=8,**k):
-    T=ngon(x,y,r,n); mb.block(T,z0,G+h,m,list(rows) or [(j,.14,1.2,"loop",1,3,{"f":.1}) for j in range(3,int(h)-2,4)]); mb.quoins(T,G+.5,G+h-.3,w=.36); mb.band(T,G+h-.2,.26,.16)
+    T=ngon(x,y,r,n); mb.block(T,z0,G+h,m,list(rows) or [(j,.14,1.2,"loop",1,3,{"f":.1}) for j in range(3,int(h)-2,4)]); mb.quoins(T,G+.5,G+h-.3,w=.36) if n<=8 else None; mb.band(T,G+h-.2,.26,.16)
     if cap: Q=grow(T,.22); mb.corbels(T,G+h-.45,.45,.2,"castle_dress",pitch=.5,w=.2); mb.spire(Q,G+h,G+h+cap,"castle_slate",rolls="castle_leadp"); mb.finial(x,y,G+h+cap-.2,1.2,"castle_leadp")
     else: mb.battle(grow(T,.06),G+h,m,h0=k.get("h0",.55),hm=k.get("hm",.75),t=.32,mw=k.get("mw",.7),gw=k.get("gw",.45))
 def downpipe(mb,p,n,z0,z1):
@@ -508,7 +510,7 @@ def build_west(col):
     bute=Polygon([(-313.6,556.2),(-311.0,548.4),(-301.5,551.8),(-304.0,559.4)]); butet=Polygon([(-308.8,560.8),(-307.7,557.6),(-304.2,558.8),(-305.4,562.0)])
     oct_=ngon(-302.8,539.4,4.45,8,math.radians(19+22.5)); herb=Polygon([(-302.7,527.8),(-300.1,520.6),(-294.2,522.7),(-296.9,529.9)])
     guest=Polygon([(-294.5,518.0),(-291.3,509.3),(-280.0,513.3),(-283.2,522.0)]); tank=Polygon([(-287.5,510.7),(-285.2,504.5),(-286.3,503.9),(-282.8,495.4),(-276.9,497.2),(-275.8,500.7),(-278.0,506.9),(-280.4,513.1)])
-    H=dict(apt=14.8,bute=24.5,butet=28.5,oct=20.5,herb=20.2,guest=20.5,tank=11.5,clock=26.2); z0=G-2.0
+    H=dict(apt=14.8,bute=20.5,butet=26.5,oct=20.5,herb=17.0,guest=24.6,tank=11.5,clock=26.2); z0=G-2.0
     MASS.extend([(clock,G+H["clock"]),(apt,G+H["apt"]),(bute,G+H["bute"]),(butet,G+H["butet"]),(oct_,G+H["oct"]),(herb,G+H["herb"]),(guest,G+H["guest"]),(tank,G+H["tank"])]+[(ngon(x,y,r),G+17.6) for x,y,r in E5])
     # ---- main lodgings / Castle Apartments
     mb=CB("castle_apartments"); mb.batter(apt,z0,G+1.0,.35,S,"castle_dress")
@@ -535,18 +537,17 @@ def build_west(col):
         mb.batter(ngon(x,y,r),z0,G+1.0,.3,S)
         turret(mb,x,y,r,z0,17.4,S,rows=[(2.0,.5,1.5,"pointed",1,2,{"f":.1}),(6.0,.55,2.2,"pointed",1,2,{"f":.1}),(11.2,.5,1.6,"pointed",1,2,{"f":.1}),(15.0,.14,1.0,"loop",1,2,{"f":.08})])
         for z in(4.2,9.8,14.6): mb.band(ngon(x,y,r),G+z,.2,.12)
-    ue=unit((-9.3,29.0)); rot=math.atan2(ue[1],ue[0]); c=np.array((-291.6,533.8)); mb.gable(*c,G+H["apt"]+.1,24.5,7.2,3.6,"castle_slate",rot,end=S); mb.gable(-299.8,557.6,G+H["apt"]+.1,8.5,4.6,2.4,"castle_slate",rot,end=S)
-    mb.beam((*(c-ue*12.2),G+H["apt"]+3.72),(*(c+ue*12.2),G+H["apt"]+3.72),.1,"castle_leadp",6)
-    for t in(-8.5,0,8.5): x,y=c+ue*t; mb.chimney(x-1.6*ue[1],y+1.6*ue[0],G+H["apt"],G+H["apt"]+5.6+rng.uniform(-.3,.4),2.0,.9,rot,S,3)
+    ue=unit((-9.3,29.0)); rot=math.atan2(ue[1],ue[0]); c=np.array((-291.6,533.8)); mb.gable(*c,G+H["apt"]+.1,24.5,7.2,1.5,"castle_leadp",rot,end=S); mb.gable(-299.8,557.6,G+H["apt"]+.1,8.5,4.6,1.4,"castle_leadp",rot,end=S)
     e=np.array((ue[1],-ue[0]))
     for t in(3.2,17.5): downpipe(mb,np.array((-283.6,522.3))+ue*t+e*.0,e,G,G+14.2)
     mb.finish(col)
 
-    mb=CB("castle_west_towers")
+    mb=CB("castle_west_towers"); S="castle_brown"
     # ---- Bute Tower: arcade of statues on the west face, taller square turret to its north
     mb.batter(bute,z0,G+2.6,.5,S,"castle_dress")
     mb.block(bute,z0,G+H["bute"],S,[(2.8,.8,1.7,"pointed",2,4.0),(6.4,1.4,2.8,"pointed",2,4.0,{"t":T5}),(11.2,1.4,2.6,"pointed",2,4.0,{"t":T5}),(20.6,1.1,2.1,"pointed",2,3.2)])
     mb.quoins(bute,G+2.7,G+H["bute"]-.9); [mb.band(bute,G+z,.2,.12) for z in(5.4,10.2,14.8,19.4)]; mb.corbels(bute,G+H["bute"]-.8,.8,.35,"castle_dress",pitch=.8); mb.battle(grow(bute,.35),G+H["bute"],S,mw=1.2,gw=.7,h0=.9,hm=.95); mb.flat(grow(bute,.35),G+H["bute"]+.05,"castle_leadp")
+    bc=np.array(bute.centroid.coords[0]); br=math.atan2(29.0,-9.3); mb.hip(*bc,G+H["bute"]+2.6,8.6,6.6,2.0,"castle_tile",br); mb.box(*bc,G+H["bute"],8.0,6.0,2.65,"castle_red",br); [mb.chimney(*(bc+unit((-9.3,29.0))*t+unit((29.0,9.3))*1.9),G+H["bute"],G+H["bute"]+6.6,1.3,.9,br,S,2) for t in(-3.2,.6)]      # roof garden with its red tiled shelter
     for p,q in edges(bute):   # statue arcade
         L=float(np.hypot(*(q-p))); d=(q-p)/L; n=np.array((d[1],-d[0]))
         if n[0]>-.8: continue
@@ -554,42 +555,40 @@ def build_west(col):
         for g in nic: mb.lrim(F,[tuple(k) for k in ccw(g)],.35,0,"castle_dress")
         mb.lrim(F,[tuple(k) for k in ccw(Polygon(el.exterior))][::-1],.35,0,"castle_dress")
         for i in range(c): x,y,_=F(w*(i+.5),0,.18); figure(mb,x,y,G+15.55,2.1,math.atan2(n[1],n[0]),("castle_dress",)*4,None)
-    mb.block(butet,z0,G+H["butet"],S,[(z,.14,1.2,"loop",1,2.2) for z in(4,9,14,19)]+[(25.4,.7,1.7,"pointed",1,2.4)]); mb.quoins(butet,G+2,G+H["butet"]-.3,w=.45); mb.band(butet,G+24.6,.2,.12); mb.band(butet,G+H["butet"]-.2,.28,.18); mb.battle(grow(butet,.08),G+H["butet"],S,mw=.8,gw=.5,h0=.7,hm=.8,t=.35)
+    mb.block(butet,z0,G+H["butet"],S,[(z,.14,1.2,"loop",1,2.2) for z in(4,9,14,19)]+[(23.6,.7,1.6,"pointed",1,2.4)]); mb.quoins(butet,G+2,G+H["butet"]-.3,w=.45); mb.band(butet,G+22.9,.2,.12); mb.band(butet,G+H["butet"]-.2,.28,.18); mb.battle(grow(butet,.08),G+H["butet"],S,mw=.8,gw=.5,h0=.7,hm=.8,t=.35)
     # ---- Beauchamp (Octagon) Tower with machicolated parapet and Burges's timber and lead fleche
     mb.batter(oct_,z0,G+3.4,.9,S,"castle_dress"); mb.block(oct_,z0,G+H["oct"],S,[(4.2,.8,1.7,"pointed",2,2.6),(8.4,1.0,2.4,"pointed",2,2.6),(13.6,1.0,2.2,"pointed",2,2.6)]); mb.quoins(oct_,G+3.5,G+H["oct"]-1.2,w=.55); [mb.band(oct_,G+z,.2,.12) for z in(7.2,12.6)]
     mb.corbels(oct_,G+H["oct"]-1.1,1.1,.6,"castle_dress",pitch=.72); P=grow(oct_,.6); mb.flat(P,G+H["oct"]+.05,"castle_leadp"); mb.battle(P,G+H["oct"],S,mw=1.2,gw=.65,h0=1.0,hm=1.05,loop=True)
     O=np.array((-302.8,539.4)); R8=math.radians(19+22.5); f=lambda r:ngon(*O,r,8,R8); z=G+H["oct"]
-    for p,q in edges(f(3.15)):
-        L=float(np.hypot(*(q-p))); F=mb.frame(p,q); mb.wface(p,q,z,z+3.5,"castle_oak",[dict(s=L/2,z=z+1.0,w=L*.74,h=2.15,k="pointed",l=3,d=.16,f=.07,fm="castle_oak",hood=False)]); mb.lbar(F,-.12,.12,z,z+3.5,0,.12,"castle_leadp")
-    mb.band(f(3.15),z+3.35,.28,.42,"castle_leadp"); mb.spire(f(3.62),z+3.5,z+8.2,"castle_lead",.42,False,rolls="castle_leadp")
-    for p,q in edges(f(3.62)):   # little lucarnes on the lower roof
-        m=(p+q)/2; n=unit(m-O); a=math.atan2(n[1],n[0]); w=m-n*.62; t=np.array((-n[1],n[0])); mb.box(*(w-n*.4),z+4.1,.8,.66,.95,"castle_leadp",a); mb.gable(*(w-n*.45),z+5.05,1.1,.66,.8,"castle_lead",a,over=.07); F=mb.frame(w-t*.33,w+t*.33); mb.window(F,dict(s=.33,z=z+4.22,w=.42,h=.75,k="pointed",d=-.01,f=0,g="castle_void"),"castle_leadp")
-    for k in range(8): a=R8+k*math.pi/4; e=np.array((math.cos(a),math.sin(a))); mb.beam((*(O+e*1.42),z+8.1),(*(O+e*1.42),z+10.3),.11,"castle_oak",6)
-    mb.prism(f(.8),z+8.1,z+10.3,"castle_void"); mb.band(f(1.45),z+8.1,.24,.14,"castle_leadp")
-    for p,q in edges(f(1.42)): F=mb.frame(p,q); L=float(np.hypot(*(q-p))); mb.slab(p,q,sbox(0,z+9.3,L,z+10.3).difference(Polygon([(x+L/2,y+z+8.6) for x,y in arch(L*.74,1.5,"pointed")])),.12,"castle_oak"); mb.lbar(F,0,L,z+8.3,z+8.75,-.08,.0,"castle_oak")
-    mb.prism(f(1.95),z+10.3,z+10.52,"castle_leadp",bottom=True); mb.spire(f(1.95),z+10.52,z+17.2,"castle_lead",rolls="castle_leadp")
-    for p in ccw(f(1.95)):
-        mb.finial(*p,z+10.5,1.0,"castle_leadp",.045); n=unit(p-O)
-        for t in np.linspace(.15,.85,6): x=p+(O-p)*t; zz=z+10.52+6.68*t; mb.limb((*x,zz),(*(x+n*.16),zz+.16),.05,.03,"castle_leadp",4)   # crockets
+    for p,q in edges(f(2.5)):                       # open timber lantern under a tall lead spire, with gables and pinnacles round its foot
+        L=float(np.hypot(*(q-p))); F=mb.frame(p,q); mb.wface(p,q,z,z+4.4,"castle_oak",[dict(s=L/2,z=z+1.0,w=L*.74,h=3.0,k="pointed",l=2,d=.16,f=.07,fm="castle_leadp",hood=False)]); mb.lbar(F,-.12,.12,z,z+4.4,0,.12,"castle_leadp")
+    mb.band(f(2.5),z+4.2,.28,.3,"castle_leadp"); mb.spire(f(2.1),z+4.4,z+18.6,"castle_lead",rolls="castle_leadp")
+    for p,q in edges(f(2.35)): m=(p+q)/2; n=unit(m-O); a=math.atan2(n[1],n[0]); mb.box(*(m-n*.45),z+4.4,.9,1.0,1.5,"castle_leadp",a); mb.gable(*(m-n*.5),z+5.9,1.2,1.0,1.7,"castle_lead",a,over=.06); mb.finial(*(m-n*.05),z+7.4,.8,"castle_leadp",.045)
+    for p in ccw(f(2.75)): mb.limb((*p,z+2.6),(*p,z+6.4),.17,.10,"castle_leadp",6); mb.finial(*p,z+6.3,1.4,"castle_leadp",.07); mb.limb((*p,z+4.6),(*(O+(p-O)*.62),z+5.6),.07,.07,"castle_leadp",4)
+    for p in ccw(f(2.1)):
+        n=unit(p-O)
+        for t in np.linspace(.18,.92,11): x=p+(O-p)*t; zz=z+4.4+14.2*t; mb.limb((*x,zz),(*(x+n*.24),zz+.2),.06,.03,"castle_leadp",4)   # crockets
+    z+=1.2
     mb.finial(*O,z+17.0,2.0,"castle_gilt",.065); turret(mb,-301.3,532.9,1.75,z0,17.8,S,cap=3.2)
     # ---- Herbert Tower: square, raised by Burges, steep slate roof
     mb.batter(herb,z0,G+2.6,.5,S,"castle_dress"); mb.block(herb,z0,G+H["herb"],S,[(3.2,.8,1.7,"pointed",2,3.4),(7.6,1.3,2.6,"pointed",2,3.6,{"t":T5}),(12.2,1.3,2.4,"pointed",2,3.6,{"t":T5}),(16.4,1.0,2.0,"pointed",2,2.7)]); mb.quoins(herb,G+2.7,G+H["herb"]-.8); [mb.band(herb,G+z,.2,.12) for z in(6.6,11.3,15.6)]
     mb.corbels(herb,G+H["herb"]-.7,.7,.3,"castle_dress"); P=grow(herb,.3); mb.battle(P,G+H["herb"],S,mw=1.1,gw=.6,h0=.75,hm=.8,floor=None); mb.flat(P,G+H["herb"]+.05,"castle_leadp")
     def longfirst(p): a=ccw(p); k=0 if np.hypot(*(a[1]-a[0]))>np.hypot(*(a[2]-a[1])) else 1; return [a[(k+i)%4] for i in range(4)]
-    r0,r1=mb.quadroof(longfirst(grow(herb,-.45)),G+H["herb"]+.3,8.6,"castle_slate","hip",.44,ridge="castle_leadp"); [mb.finial(*r,1.6,"castle_leadp",.06) for r in(r0,r1)]; turret(mb,-294.6,526.1,1.35,z0,18.0,S,cap=2.8)
+    hc=np.array(herb.centroid.coords[0]); ha=math.atan2(-7.2,2.6); zz=G+H["herb"]; o=lambda l,w:[tuple(np.array(c)) for c in rect(*hc,l,w,ha).exterior.coords[:-1]]     # huge broached chimney stack
+    for (l0,w0,z0_),(l1,w1,z1_) in zip([(6.4,5.2,zz-.3),(6.2,5.0,zz+1.6),(3.3,2.6,zz+7.0),(3.1,2.4,zz+11.6)],[(6.2,5.0,zz+1.6),(3.3,2.6,zz+7.0),(3.1,2.4,zz+11.6),(3.1,2.4,zz+11.6)]):
+        A0,A1=o(l0,w0),o(l1,w1); mb.add([(*p,z0_) for p in A0]+[(*p,z1_) for p in A1],[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)]+[(4,5,6,7)],S)
+    ck=rect(*hc,3.1,2.4,ha); [mb.band(ck,zz+h,.25,.16) for h in(7.0,10.9)]; mb.battle(grow(ck,.12),zz+11.6,S,h0=.5,hm=.6,t=.35,mw=.6,gw=.4); [mb.frustum(*(hc+np.array((math.cos(ha),math.sin(ha)))*t),zz+11.6,zz+13.4,.26,.2,"castle_tile",8) for t in(-.9,0,.9)]
+    turret(mb,-294.6,526.1,1.35,z0,18.0,S)
     # ---- Guest Tower: tall gabled slate roof, polygonal stair turret with a cap
     mb.batter(guest,z0,G+2.4,.5,A,"castle_dress"); mb.block(guest,z0,G+H["guest"],A,[(2.9,.9,1.8,"pointed",2,3.8),(6.6,1.4,2.8,"pointed",2,3.9,{"t":T5}),(11.6,1.4,2.6,"pointed",2,3.9,{"t":T5}),(16.4,1.2,2.4,"pointed",2,3.6)]); mb.quoins(guest,G+2.5,G+H["guest"]-.6); [mb.band(guest,G+z,.2,.12) for z in(5.6,10.6,15.4)]
-    mb.corbels(guest,G+H["guest"]-.5,.4,.26,"castle_dress",pitch=.6,w=.24); mb.band(guest,G+H["guest"]-.1,.25,.34); g4=longfirst(guest); zz=G+H["guest"]+.1; hr=9.4; r0,r1=mb.quadroof(g4,zz,hr,"castle_slate","gable",gm=A,over=.02,ridge="castle_leadp")
-    for (p,q,r) in((g4[1],g4[2],r1),(g4[3],g4[0],r0)):   # coped gables with a traceried window each
-        F=mb.frame(p,q); L=float(np.hypot(*(q-p))); mb.window(F,dict(s=L/2,z=zz+1.2,w=1.7,h=3.0,k="pointed",l=2,d=-.02,f=.2,t=T5),A)
-        for e in(p,q): mb.limb((*e,zz-.1),(r[0],r[1],r[2]+.35),.26,.22,"castle_dress",4); mb.box(*e,zz-.3,.75,.75,.9,"castle_dress",math.atan2(*(q-p)[::-1]))
-        mb.finial(*r[:2],r[2]+.2,1.5,"castle_dress",.09)
-    m=(np.array(r0[:2])+np.array(r1[:2]))/2; ax=unit(np.array(r1[:2])-np.array(r0[:2])); rot=math.atan2(ax[1],ax[0]); nn=np.array((-ax[1],ax[0]))
-    for s in(-1,1): x=m+nn*s*4.1+ax*1.2*s; mb.chimney(*x,G+H["guest"]-1,G+H["guest"]+10.2,2.3,1.0,rot,A,3)
-    for s in(-1,1):
-        for t in(-3.0,3.4 if s>0 else -5.0):   # dormers
-            x=m+nn*s*3.55+ax*t; mb.box(*x,zz+.4,1.3,1.6,1.7,A,rot); mb.gable(*x,zz+2.1,2.0,1.3,1.3,"castle_slate",rot+math.pi/2,end=A,over=.1); F=mb.frame(x+nn*s*.8+ax*s*.65,x+nn*s*.8-ax*s*.65); mb.window(F,dict(s=.65,z=zz+.7,w=.8,h=1.2,k="rect",l=2,d=-.02,f=.08),A)
-    turret(mb,-283.3,520.9,1.75,z0,25.0,A,cap=5.6,rows=[(j,.14,1.3,"loop",1,3,{"f":.1}) for j in(3,8,13,18)]+[(22.2,.6,1.9,"pointed",1,2,{"f":.1})]); mb.band(ngon(-283.3,520.9,1.75),G+21.3,.2,.12)
+    mb.corbels(guest,G+H["guest"]-.9,.6,.3,"castle_dress",pitch=.6,w=.24); mb.band(guest,G+H["guest"]-.25,.25,.34); g4=longfirst(grow(guest,1.0)); zz=G+H["guest"]; hr=2.0
+    mb.prism(grow(guest,.95),zz-.05,zz+.16,"castle_oak",bottom=True); mb.quadroof(g4,zz+.16,hr,"castle_lead","hip",.3,ridge="castle_leadp"); r0=np.array(g4[0]); r1=np.array(g4[1])
+    for p,q in edges(guest):                        # arcaded wall-head below the eaves
+        L=float(np.hypot(*(q-p))); F=mb.frame(p,q); n=max(3,int(L/1.45)); w=L/n
+        for i in range(n): mb.window(F,dict(s=(i+.5)*w,z=zz-4.6,w=w*.6,h=2.7,k="pointed",l=1,d=-.02,f=.12),A)
+        mb.band(guest,zz-5.0,.2,.12) if p[0]==edges(guest)[0][0][0] else None
+    m=np.array(guest.centroid.coords[0]); ax=unit(np.array(g4[1])-np.array(g4[0])); rot=math.atan2(ax[1],ax[0]); nn=np.array((-ax[1],ax[0]))
+    turret(mb,-281.9,520.6,2.0,z0,31.0,A,n=16,rows=[(j,.14,1.3,"loop",1,3,{"f":.1}) for j in(3,8,13,18,23)]+[(27.2,.6,1.6,"pointed",1,2,{"f":.1})]); mb.band(ngon(-281.9,520.6,2.0,16),G+26.4,.2,.12)
     # ---- Tank Tower: open gallery under a steep slate roof
     T=G+H["tank"]; mb.batter(tank,z0,G+2.2,.4,A,"castle_dress"); mb.block(tank,z0,T,A,[(2.7,.9,1.7,"pointed",2,3.2),(6.4,1.2,2.4,"pointed",2,3.2,{"t":T5})]); mb.band(tank,G+5.4,.2,.12); mb.band(tank,T-.2,.3,.2); mb.quoins(tank,G+2.4,T-.4)
     tk=[np.array(p,float) for p in((-276.5,498.4),(-280.4,513.1),(-287.5,510.7),(-283.6,496.4))]
@@ -662,31 +661,35 @@ def build_clock(col,T,z0):
     # tall plain shaft: bachelor's rooms, small paired lights (heights estimated from the ~40 m total)
     mb.block(T,z0,G+19.2,A,[(4.4,.8,1.6,"pointed",2,5.0),(8.2,1.1,2.3,"pointed",2,4.8,{"t":T5}),(12.6,1.1,2.3,"pointed",2,4.8,{"t":T5}),(16.3,.6,1.3,"pointed",1,3.2)])
     mb.quoins(T,G+3.3,G+19.0); [mb.band(T,G+z,.22,.13) for z in(7.4,11.8,15.6)]
-    # clock stage: dial between two canopied planet figures on every face, heraldic shields beneath
-    mb.corbels(T,G+18.7,.5,.18,D,pitch=.6,w=.26); C=grow(T,.18); mb.band(C,G+19.15,.28,.16); mb.block(C,G+19.2,G+25.6,A); mb.quoins(C,G+19.5,G+25.4,w=.5)
+    # clock stage, after photographs: on every face two painted planet figures in niches with the dial between them
+    C=grow(T,.12); mb.band(C,G+19.1,.3,.2); mb.block(C,G+19.2,G+24.6,A)
     planets=iter(["sol","luna","mars","mercury","jupiter","venus","saturn",None])
-    coat=[("castle_blue","castle_scarlet"),("castle_scarlet","castle_green"),("castle_green","castle_gilt"),("castle_white","castle_blue")]
+    coat=[("castle_blue","castle_scarlet"),("castle_scarlet","castle_white"),("castle_green","castle_gilt"),("castle_white","castle_blue"),("castle_scarlet","castle_gilt")]
+    U=grow(T,.75)
     for fi,(p,q) in enumerate(edges(C)):
-        L=float(np.hypot(*(q-p))); d=(q-p)/L; n=np.array((d[1],-d[0])); a=math.atan2(n[1],n[0]); F=mb.frame(p,q); s=L/2
-        mb.lbar(F,s-2.05,s+2.05,G+20.75,G+24.95,0,.10,D); dial(mb,lambda u,z,o=0.:F(u,z,o+.10),s,G+22.85,1.62)
-        for k in range(5): shield(mb,F,s+(k-2)*1.35,G+19.65,.62,.85,*coat[(k+fi)%4])
+        L=float(np.hypot(*(q-p))); d=(q-p)/L; n=np.array((d[1],-d[0])); a=math.atan2(n[1],n[0]); F=mb.frame(p,q); s=L/2; dial(mb,F,s,G+22.1,1.15)
+        for e in(-1,0,1): r_=[(x+s+e*2.75,y+G+20.1) for x,y in arch(2.0,3.9,"pointed",8)]; r2=[(x+s+e*2.75,y+G+20.1) for x,y in arch(1.6,3.6,"pointed",8)]; mb.lpoly(F,Polygon(r_).difference(Polygon(r2)),.16,D); mb.lpoly(F,Polygon(r2),.012,"castle_void" if e else D)
         for e in(-1,1):
-            u=s+e*(L/2-1.12); x,y,_=F(u,0,.52); mb.frustum(x,y,G+19.75,G+20.75,.10,.56,D,8); mb.box(x,y,G+20.75,.95,1.0,.18,D,a)
-            kind=next(planets); cols=("castle_scarlet","castle_blue","castle_gilt","castle_skin") if (fi+(e>0))%2 else ("castle_green","castle_white","castle_gilt","castle_skin")
-            figure(mb,x,y,G+20.93,2.5,a,cols,kind); canopy(mb,x,y,G+23.95,a)
-    mb.band(C,G+25.45,.3,.22)
-    # Summer Smoking Room: continuous traceried windows under a bracketed cornice
-    mb.block(C,G+25.6,G+30.6,A,[(26.4,1.45,3.3,"pointed",2,2.25,{"t":(.45,),"f":.14})]); mb.quoins(C,G+25.8,G+30.0,w=.45)
-    mb.corbels(C,G+29.9,.7,.5,D,pitch=.62,w=.26); P=grow(C,.5); mb.band(P,G+30.55,.25,.12); mb.battle(P,G+30.6,A,mw=.95,gw=.55,h0=.65,hm=.75,t=.35)
-    for c in ccw(P): c=c+(np.array(P.centroid.coords[0])-c)*.055; mb.block(ngon(*c,.62,8),G+30.4,G+32.7,A); mb.spire(ngon(*c,.76,8),G+32.7,G+34.9,D); mb.finial(*c,G+34.7,.8,"castle_gilt",.05)
-    # steep two-stage roof: slate, glazed gallery, lead cap with gilded finials
-    R=grow(T,-.25); z=G+30.75; mb.spire(R,z,z+6.6,"castle_slate",.46,True,rolls="castle_leadp"); O=np.array(T.centroid.coords[0]); K=shapely.affinity.scale(R,.46,.46,origin=tuple(O))
-    for p,q in edges(R):   # lucarnes on the lower slope
-        m=(p+q)/2; n=unit(m-O); a=math.atan2(n[1],n[0]); w=m-n*1.25; t=np.array((-n[1],n[0])); mb.box(*w,z+1.2,1.3,1.25,1.75,D,a); mb.gable(*w,z+2.95,1.5,1.25,1.3,"castle_slate",a,end=D,over=.12)
-        F=mb.frame(w+n*.65-t*.62,w+n*.65+t*.62); mb.window(F,dict(s=.62,z=z+1.5,w=.62,h=1.25,k="pointed",d=-.015,f=.09),D); mb.finial(*(w+n*.7),z+4.2,.8,"castle_leadp",.045)
-    z+=6.6; mb.band(K,z-.05,.25,.2,"castle_leadp"); mb.block(K,z,z+1.7,"castle_leadp",[(z-G+.3,.55,1.15,"pointed",1,.85,{"d":.08,"f":.05,"fm":"castle_leadp","hood":False})])
-    Q=grow(K,.28); mb.band(K,z+1.6,.2,.3,"castle_leadp"); mb.spire(Q,z+1.8,z+5.0,"castle_lead",.16,True,rolls="castle_leadp")
-    q4=[np.array(p) for p in ccw(Q)]; [mb.finial(*c,z+1.8,1.1,"castle_gilt",.05) for c in q4]; mb.finial(*O,z+4.9,2.6,"castle_gilt",.09)
+            x,y,_=F(s+e*2.75,0,.32); mb.frustum(x,y,G+19.4,G+20.1,.12,.5,D,8); kind=next(planets); cols=("castle_scarlet","castle_white","castle_gilt","castle_skin") if (fi+(e>0))%2 else ("castle_white","castle_blue","castle_gilt","castle_skin"); figure(mb,x,y,G+20.1,2.9,a,cols,kind)
+    # machicolated gallery: five deep arches on corbels, a painted shield hanging in each
+    for fi,((p,q),(p0,q0)) in enumerate(zip(edges(U),edges(C))):
+        L=float(np.hypot(*(q-p))); F=mb.frame(p,q); n=5; w=L/n; ar=unary_union([Polygon([(x+w*(i+.5),y+G+24.5) for x,y in arch(w*.66,2.3,"pointed",7)]) for i in range(n)]); mb.slab(p,q,sbox(0,G+25.1,L,G+28.0).difference(ar),.5,A,D)
+        for i in range(n+1):
+            u=min(max(i*w,.24),L-.24)
+            for j,o in enumerate((-.62,-.42,-.2)): mb.lbar(F,u-.22,u+.22,G+23.5+.55*j,G+24.05+.55*j,-.8,o+.18,A)
+        for i in range(n): shield(mb,mb.frame(p-np.array(unit((q-p)[::-1]*(1,-1)))*.35,q-np.array(unit((q-p)[::-1]*(1,-1)))*.35),w*(i+.5),G+24.9,.8,1.1,*coat[(i+fi)%5])
+    mb.prism(U,G+26.9,G+28.0,A); mb.block(U,G+28.0,G+31.0,A,[(28.6,.42,1.2,"rect",1,1.15,{"f":.08})]); mb.band(U,G+27.9,.2,.1)
+    mb.corbels(U,G+30.5,.4,.3,"castle_oak",pitch=.8,w=.18)
+    # two flared lead roofs with a red timber gallery between, gilt finial, and a capped stair turret behind
+    O=np.array(T.centroid.coords[0]); E=grow(U,1.15); scl=lambda P,k:shapely.affinity.scale(P,k,k,origin=tuple(O)); z=G+31.0
+    def flare(P,z0_,z1_,k1,m,n=6):
+        for i in range(n):
+            t0,t1=i/n,(i+1)/n; R0,R1=[ccw(scl(P,1+(k1-1)*t)) for t in(t0,t1)]; h=lambda t:z0_+(z1_-z0_)*t**1.55; mb.add([(*c,h(t0)) for c in R0]+[(*c,h(t1)) for c in R1],[(j,(j+1)%4,(j+1)%4+4,j+4) for j in range(4)],m)
+            for c0,c1 in zip(R0,R1): mb.beam((*c0,h(t0)+.03),(*c1,h(t1)+.03),.09,"castle_leadp",6)
+    mb.prism(E,z-.1,z+.1,"castle_leadp",bottom=True); [mb.limb((*c,z),(*(c+unit(c-O)*1.0),z-.12),.06,.03,"castle_leadp",4) for c in ccw(E)]; flare(E,z+.1,z+2.4,.60,"castle_lead"); K=scl(E,.58)
+    mb.block(K,z+1.9,z+4.1,"castle_scarlet",[(z-G+2.75,.62,1.0,"rect",1,.92,{"d":.08,"f":.05,"fm":"castle_dress","hood":False})]); K2=scl(E,.74); mb.prism(K2,z+4.0,z+4.18,"castle_leadp",bottom=True); [mb.limb((*c,z+4.1),(*(c+unit(c-O)*.8),z+4.0),.05,.03,"castle_leadp",4) for c in ccw(K2)]; flare(K2,z+4.18,z+10.2,.05,"castle_lead",9)
+    mb.ball(*O,z+10.7,.42,"castle_leadp") if hasattr(mb,"ball") else mb.frustum(*O,z+10.2,z+11.0,.34,.34,"castle_leadp",12); mb.finial(*O,z+10.8,2.8,"castle_gilt",.1)
+    c=ccw(U)[int(np.argmin([p[0]*.7-p[1] for p in ccw(U)]))]; c=c+(O-c)*.10; t=ngon(*c,1.15,10); mb.block(t,G+27,z+4.6,A); mb.band(t,z+4.4,.24,.16); mb.spire(grow(t,.14),z+4.6,z+8.2,A); mb.finial(*c,z+8.0,1.2,A,.09)
     mb.finish(col)
 
 # ---------------------------------------------------------------- Animal Wall

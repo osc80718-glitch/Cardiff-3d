@@ -34,22 +34,35 @@ def bridges(col):
             f=Fr(c+D*s*5.0-N_*8.3,c+D*s*5.0+N_*8.3); G=Polygon([(0,GZ-.7),(16.6,GZ-.7),(16.6,GZ+.9),(13,GZ+1.55),(3.6,GZ+1.55),(0,GZ+.9)]); rel(k,f,G,-.16,.16,"gate_steel",back=True); [rbox(k,f,x-.05,x+.05,GZ-.6,GZ+1.35,-.24,.24,"gate_steel") for x in np.arange(1.2,16,1.6)]
         for s in(-1,1):                                                      # barriers standing open, wig-wag lights
             for e in(-1,1): q=c+N_*s*10.5+D*e*4.4; k.bx(q[0],q[1],GZ+.2,.5,.4,1.05,"concrete",a); [k.beam((*(q-D*e*.04*i),GZ+1.1+i*.75),(*(q-D*e*.04*(i+1)),GZ+1.1+(i+1)*.75),.05,"sig_red" if i%2 else "clock_white",6) for i in range(6)]; q=q+N_*s*1.2; k.frustum(q[0],q[1],GZ,GZ+3,.05,.05,"bay_steel",8); k.bx(q[0],q[1],GZ+2.5,.7,.7,.5,"black_metal",a)
+    b="gate_mint"                                                             # overhead balance beams with counterweights, pale turquoise in the photographs
+    for c in((776.1,-3417.0),(791.3,-3392.9),(807.7,-3366.4)):
+        c=np.array(c); P=lambda n,d,z:(*(c+N_*n+D*d),GZ+z)
+        for s in(-1,1):
+            k.beam(P(-9.4,s*5.2,0),P(-8.0,s*4.9,7.2),.42,b,4); k.beam(P(-6.4,s*5.2,0),P(-7.8,s*4.9,7.2),.36,b,4); k.beam(P(-8.7,s*5.05,3.4),P(-7.1,s*5.05,3.4),.2,b,4); k.beam(P(-14.6,s*4.7,8.3),P(-7.9,s*4.7,7.6),.46,b,4); k.beam(P(-7.9,s*4.7,7.6),P(6.6,s*4.7,7.0),.34,b,4); k.beam(P(6.5,s*4.7,7.0),P(7.2,s*5.0,.6),.08,"bay_steel",6)
+        for n in(-7.9,-2.5,2.5,6.5): k.beam(P(n,-4.7,7.6-.04*(n+7.9)),P(n,4.7,7.6-.04*(n+7.9)),.2,b,4)
+        k.bx(*P(-14.4,0,0)[:2],GZ+6.9,3.0,10.4,2.3,b,a)
     k.finish(col)
 def sluices(col):
     k=K("barrage_sluices",(0,0),0,0); u=np.array((.529,.848)); v=np.array((.848,-.529)); a=math.atan2(u[1],u[0]); top=GZ+.35
     for i,c in enumerate(SLUICES):
         c=np.array(c)
         for s in(-1,1):                                                       # pier heads with hydraulic rams
-            q=c+u*s*5.55; k.bx(q[0],q[1],-3,2.3,11.5,top+3,"concrete",a); k.bx(q[0],q[1],top,1.7,3.0,3.1,"concrete",a); k.bx(q[0],q[1],top+3.1,2.1,3.4,.3,"concrete_dark",a); [k.beam((*(q-u*s*.9+v*w),top+2.7),(*(q-u*s*1.5+v*(w+2.6)),2.2),.13,"bay_steel",8) for w in(-1,1)]
+            q=c+u*s*5.55; k.bx(q[0],q[1],-3,2.3,11.5,top+3,"concrete",a); rel(k,Fr(q+u*.95-v*2.4,q+u*.95+v*2.4),Polygon([(0,top),(4.8,top),(4.8,top+.8)]+[(1.4+3.4*math.cos(t),top+.8+2.7*math.sin(t)) for t in np.linspace(.12,pi/2,9)]+[(0,top+3.5)]),-1.9,0,"housing",back=True); [k.frustum(*(q+v*3.1+u*w),top-.5,top+6.4,.15,.15,"black_metal",10) for w in(-.55,.55)]; [k.frustum(*(q+v*3.1+u*w),top+6.4,top+6.8,.24,.24,"black_metal",10) for w in(-.55,.55)]; [k.beam((*(q-u*s*.9+v*w),top+2.7),(*(q-u*s*1.5+v*(w+2.6)),2.2),.13,"bay_steel",8) for w in(-1,1)]
         q=c+v*3.0; k.bx(q[0],q[1],1.2,8.7,.35,6.5,"gate_steel",a); [k.bx(*(q+v*.3),z,8.7,.4,.22,"gate_steel",a) for z in(2,3.6,5.2,6.8)]                  # gate leaf with its girders
         q=c-v*.2; k.bx(q[0],q[1],top+3.4,13.2,1.5,.35,"gate_steel",a); k.bx(q[0],q[1],top+3.75,2.6,1.3,.9,"concrete",a); [rail(k,[q-u*6.5+v*w,q+u*6.5+v*w],top+3.75) for w in(-.7,.7)]
         for w in(-5.5,5.6): rail(k,[c-u*6.8+v*w,c+u*6.8+v*w],top)
     k.finish(col)
 def control(col):
-    """control building: long low block with a glazed lookout over the locks"""
-    p=BY.foot("273c6990",.8); k=K("barrage_control",(0,0),0,GZ); H=BY.office(k,BY.ring_(p),2,3.0,"render_white" if "render_white" in PAL else "concrete","hywel_roof",win=1.6,hw=1.4,bay=3.0,base="concrete_dark"); c=np.array((872.5,-3380.0)); R=circ(c[0],c[1],4.4,20)
-    for f in edges(R): BY.curtain(k,f,H+.3,H+3.3,w=1.4,rows=1,m="bay_glass"); rbox(k,f,0,f.L,H-.2,H+.5,-.05,.1,"concrete")
-    lathe(k,c[0],c[1],H+3.3,[(5.2,0),(5.3,.18),(5.0,.3),(.4,1.3)],28,"hywel_roof"); k.frustum(c[0],c[1],H+4.5,H+12,.12,.05,"bay_steel",8); [k.beam((c[0]-1.2,c[1],H+z),(c[0]+1.2,c[1],H+z),.03,"bay_steel",5) for z in(8,9.6)]
+    """control building, from photographs: a grey metal box with a ribbon of windows, cantilevered on raking legs from a low block"""
+    k=K("barrage_control",(0,0),0,GZ); d=np.array((.976,-.216)); n=np.array((.216,.976)); a=math.atan2(d[1],d[0]); o=np.array((856.,-3376.2)); P=lambda x,y:tuple(o+d*x+n*y)
+    lo=BY.foot("273c6990",.8).intersection(Polygon([P(-30,-20),P(2,-20),P(2,20),P(-30,20)])); lo=max(polys(lo),key=lambda q:q.area); k.prism(lo,-1,4.3,"ctl_clad",top="roof_metal"); k.prism(lo.buffer(.15,join_style=2),4.3,4.6,"concrete_dark",top="roof_metal"); k.prism(Polygon([P(1,-3.6),P(8,-3.6),P(8,3.6),P(1,3.6)]),-1,5.6,"ctl_clad"); [rbox(k,Fr(P(x,-3.61),P(x+1.6,-3.61)),0,1.6,.1,2.4,0,.05,"door_bronze") for x in(3.2,)]
+    w=5.0; S=[(-5,5.6),(16.5,5.6),(24.5,7.0),(24.5,10.9),(-5,10.0)]                       # side profile of the box
+    for s in(-1,1): q=[P(x,s*w) for x,_ in S]; k.add([(*p,z) for p,(_,z) in zip(q,S)],[tuple(range(5)) if s<0 else tuple(range(5))[::-1]],"ctl_clad")
+    for (x0,z0),(x1,z1),m in((S[0],S[1],"ctl_clad"),(S[1],S[2],"ctl_clad"),(S[2],S[3],"ctl_clad"),(S[3],S[4],"roof_metal"),(S[4],S[0],"ctl_clad")): k.add([(*P(x0,-w),z0),(*P(x0,w),z0),(*P(x1,w),z1),(*P(x1,-w),z1)],[(0,1,2,3),(3,2,1,0)],m)
+    for f in(Fr(P(9,-w-.03),P(24.4,-w-.03)),Fr(P(24.4,w+.03),P(9,w+.03)),Fr(P(24.53,-w),P(24.53,w))): BY.curtain(k,f,8.2,9.75,w=1.55,rows=1,m="bay_glass"); rbox(k,f,-.2,f.L+.2,9.8,9.92,0,1.0,"ctl_clad")
+    for x in(10.5,19.5):
+        for s in(-1,1): k.beam((*P(x,s*3.2),0),(*P(x+2.4,s*3.6),6.1),.17,"dark_frame",8); k.beam((*P(x+4.2,s*3.2),0),(*P(x+2.4,s*3.6),6.1),.17,"dark_frame",8)
+    k.frustum(*P(2,0),10.2,16,.09,.05,"bay_steel",8); k.bx(*P(5,1),10.2,2.4,1.6,.9,"roof_metal",a)
     for i,h in(("39f13633",3.2),("d7d0ce04",2.2),("9a02ed54",2.6)):
         try: q=BY.foot(i,.2)
         except StopIteration: continue
@@ -63,5 +76,5 @@ def railings(col):
             if l.geom_type=="LineString" and l.length>2: rail(k,l.coords,GZ+.2,step=2.4)
     k.finish(col)
 def build(col):
-    CP._mats(); BY.bay_mats(); mat("gate_steel",(92,106,118),.5,.35,kind="plain"); mat("sig_red",(168,40,34),.4,0,kind="plain")
+    CP._mats(); BY.bay_mats(); mat("gate_steel",(92,106,118),.5,.35,kind="plain"); mat("gate_mint",(150,202,190),.5,.1,kind="plain"); mat("housing",(186,190,190),.55,.1,kind="plain"); mat("ctl_clad",(168,174,178),.42,.45,kind="ribs"); mat("sig_red",(168,40,34),.4,0,kind="plain")
     for f in(gates,bridges,sluices,control,railings): f(col)

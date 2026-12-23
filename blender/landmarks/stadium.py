@@ -29,7 +29,7 @@ MAST_TOP=PZ+83.7
 # ---- materials
 def mats():
     import bpy
-    mat('stad_roof',(176,181,184),.5,.25,kind='ribs'); mat('stad_roof_under',(196,199,200),.7,0,kind='plain'); mat('stad_steel',(226,229,230),.42,.1,kind='plain')
+    mat('stad_red',(178,58,54),.5,0,kind='plain'); mat('stad_blue',(40,104,168),.4,.1,kind='plain'); mat('stad_black',(44,48,54),.45,.3,kind='plain'); mat('stad_panel',(160,172,190),.5,.15,kind='plain'); mat('stad_roof',(120,124,127),.5,.25,kind='ribs'); mat('stad_roof_under',(196,199,200),.7,0,kind='plain'); mat('stad_steel',(226,229,230),.42,.1,kind='plain')
     mat('stad_clad',(170,176,181),.45,.3,kind='plain'); mat('stad_clad_dark',(92,99,107),.5,.2,kind='plain'); mat('stad_galv',(150,154,156),.5,.5,kind='plain')
     mat('stad_mesh',(104,108,112),.6,.4,kind='plain'); mat('stad_cable',(196,199,200),.4,.4,kind='plain'); mat('stad_void',(30,31,34),.9,0,kind='plain')
     mat('pitch_lt',(94,150,66),.95,0,kind='ground'); mat('pitch_dk',(66,120,48),.95,0,kind='ground'); mat('pitch_3g',(58,104,56),.95,0,kind='ground'); mat('pitch_3g_lt',(66,113,62),.95,0,kind='ground')
@@ -390,7 +390,7 @@ def build_shell(col,ol):
         for k in range(5):
             z0,z1=LEV[k],LEV[k+1]; q=GLQ[k] if k<4 else None; g0=min(G(i0,GLQ[0]),G(i0+S,GLQ[0]))
             for i in range(i0,i0+S):                                              # floor slab edge with a drip and a balustrade
-                a=slab_q(k); mb.quad(R(i,a,z0-.55),R(i+1,a,z0-.55),R(i+1,a,z0),R(i,a,z0),"concrete"); mb.quad(R(i,a,z0),R(i+1,a,z0),R(i+1,a+4.5,z0),R(i,a+4.5,z0),"concrete_dark"); mb.quad(R(i,a+4.5,z0-.55),R(i+1,a+4.5,z0-.55),R(i+1,a,z0-.55),R(i,a,z0-.55),"concrete")
+                a=slab_q(k); mb.quad(R(i,a,z0-.55),R(i+1,a,z0-.55),R(i+1,a,z0),R(i,a,z0),"stad_red" if k in(2,3) else "stad_panel"); mb.quad(R(i,a,z0),R(i+1,a,z0),R(i+1,a+4.5,z0),R(i,a+4.5,z0),"concrete_dark"); mb.quad(R(i,a+4.5,z0-.55),R(i+1,a+4.5,z0-.55),R(i+1,a,z0-.55),R(i,a,z0-.55),"concrete")
             if iscore: continue
             if k==0:                                                             # below pitch level: battered concrete plinth, only really exposed on the river side
                 for i in range(i0,i0+S): mb.quad(R(i,GLQ[0]-.6,G(i,7)),R(i+1,GLQ[0]-.6,G(i+1,7)),R(i+1,GLQ[0]-.6,-.55),R(i,GLQ[0]-.6,-.55),"concrete")
@@ -398,40 +398,40 @@ def build_shell(col,ol):
                     for i in(i0+1,i0+2):
                         lo=g0+1.3; mb.quad(R(i,GLQ[0]-.64,lo),R(i+.0 if 0 else i+1,GLQ[0]-.64,lo),R(i+1,GLQ[0]-.64,lo+2.9),R(i,GLQ[0]-.64,lo+2.9),"stad_clad_dark")
             if k<=2 and not hid:                                                 # recessed glazing between mullions, with a spandrel and a transom
-                solid=(k==0 and b%4==2) or (k==1 and b%9==5); sp=.35 if k==0 else .95
+                solid=k==1 or (k==0 and b%3!=0); sp=.35 if k==0 else 1.9
                 for i in range(i0,i0+S):
-                    if solid: mb.quad(R(i,q,z0),R(i+1,q,z0),R(i+1,q,z1-.55),R(i,q,z1-.55),"render_grey"); continue
-                    mb.quad(R(i,q,z0),R(i+1,q,z0),R(i+1,q,z0+sp),R(i,q,z0+sp),"stad_clad"); mb.quad(R(i,q,z0+sp),R(i+1,q,z0+sp),R(i+1,q+.2,z0+sp),R(i,q+.2,z0+sp),"stad_galv")
+                    if solid: mb.quad(R(i,q,z0),R(i+1,q,z0),R(i+1,q,z1-.55),R(i,q,z1-.55),"stad_panel"); continue
+                    mb.quad(R(i,q,z0),R(i+1,q,z0),R(i+1,q,z0+sp),R(i,q,z0+sp),"stad_red" if k==2 else "stad_panel"); mb.quad(R(i,q,z0+sp),R(i+1,q,z0+sp),R(i+1,q+.2,z0+sp),R(i,q+.2,z0+sp),"stad_galv")
                     zt=z0+sp+(z1-.95-z0-sp)*.68
-                    for za,zc in((z0+sp,zt),(zt+.07,z1-.95)): mb.quad(R(i,q+.2,za),R(i+1,q+.2,za),R(i+1,q+.2,zc),R(i,q+.2,zc),"glass" if k else "window")
-                    mb.quad(R(i,q,z1-.95),R(i+1,q,z1-.95),R(i+1,q,z1-.5),R(i,q,z1-.5),"stad_clad"); mb.quad(R(i,q+.1,zt),R(i+1,q+.1,zt),R(i+1,q+.1,zt+.09),R(i,q+.1,zt+.09),"stad_galv")
+                    for za,zc in((z0+sp,zt),(zt+.07,z1-.95)): mb.quad(R(i,q+.2,za),R(i+1,q+.2,za),R(i+1,q+.2,zc),R(i,q+.2,zc),"glass_dark")
+                    mb.quad(R(i,q,z1-1.6 if k==2 else z1-.95),R(i+1,q,z1-1.6 if k==2 else z1-.95),R(i+1,q,z1-.5),R(i,q,z1-.5),"stad_red" if k==2 else "stad_panel"); mb.quad(R(i,q+.1,zt),R(i+1,q+.1,zt),R(i+1,q+.1,zt+.09),R(i,q+.1,zt+.09),"stad_galv")
                     p=P[i%N]-Q[i%N]*(q+.02); obox(mb,p,Q[i%N],np.array([-Q[i%N][1],Q[i%N][0]]),.24,.09,PZ+z0+sp,PZ+z1-.9,"stad_galv")
             elif k==3 or (hid and k<3):                                                    # open concourse: dark back wall, columns showing, mesh balustrade
-                for i in range(i0,i0+S): mb.quad(R(i,q+2.6,z0),R(i+1,q+2.6,z0),R(i+1,q+2.6,z1-.55),R(i,q+2.6,z1-.55),"render_grey" if (i//2+b)%5 else "stad_void")
+                for i in range(i0,i0+S): mb.quad(R(i,q+2.6,z0),R(i+1,q+2.6,z0),R(i+1,q+2.6,z1-.55),R(i,q+2.6,z1-.55),"stad_clad_dark" if (i//2+b)%5 else "stad_void")
             if k==3 and not hid:
                 for i in range(i0,i0+S):
-                    a=slab_q(k)+.12; mb.quad(R(i,a,z0+.12),R(i+1,a,z0+.12),R(i+1,a,z0+1.0),R(i,a,z0+1.0),"stad_mesh"); tube(fr,R(i,a,z0+1.12),R(i+1,a,z0+1.12),.04,"stad_steel",n=5); tube(fr,R(i,a,z0),R(i,a,z0+1.12),.03,"stad_steel",n=4)
+                    a=slab_q(k)+.12; mb.quad(R(i,a,z0+.12),R(i+1,a,z0+.12),R(i+1,a,z0+1.0),R(i,a,z0+1.0),"stad_red"); tube(fr,R(i,a,z0+1.12),R(i+1,a,z0+1.12),.04,"stad_steel",n=5); tube(fr,R(i,a,z0),R(i,a,z0+1.12),.03,"stad_steel",n=4)
             if k==4:                                                             # flat metal cladding band leaning out with the upper tier, panel joints and a strip window
                 qa,qb=GLQ[4],GLQ[5]; ql=lambda z:qa+(qb-qa)*(z-z0)/(z1-z0)
                 for i in range(i0,i0+S):
-                    for za,zc,mm in((z0+.02,z0+1.55,"stad_clad"),(z0+1.6,z0+2.75,"glass_dark"),(z0+2.8,z0+4.55,"stad_clad"),(z0+4.6,z1,"stad_clad")):
-                        ins=.10 if mm=="glass_dark" else 0; e=.018; A=lambda i,f,z:tuple(lerp(R(i,ql(z)+ins,z),R(i+1,ql(z)+ins,z),f)); mb.quad(A(i,e,za),A(i,1-e,za),A(i,1-e,zc),A(i,e,zc),mm)
+                    for za,zc,mm in((z0+.02,z0+1.55,"stad_black"),(z0+1.6,z0+2.95,"stad_black"),(z0+3.0,z0+4.55,"stad_black"),(z0+4.6,z1,"stad_black")):
+                        ins=0; e=.018; A=lambda i,f,z:tuple(lerp(R(i,ql(z)+ins,z),R(i+1,ql(z)+ins,z),f)); mb.quad(A(i,e,za),A(i,1-e,za),A(i,1-e,zc),A(i,e,zc),mm)
                     mb.quad(R(i,qa+.14,z0),R(i+1,qa+.14,z0),R(i+1,qb+.14,z1),R(i,qb+.14,z1),"stad_void")
-                    mb.quad(R(i,qb-.12,z1),R(i+1,qb-.12,z1),R(i+1,qb-.12,z1+.3),R(i,qb-.12,z1+.3),"stad_galv"); mb.quad(R(i,qb-.12,z1+.3),R(i+1,qb-.12,z1+.3),R(i+1,qb+3,z1+.3),R(i,qb+3,z1+.3),"stad_galv")
+                    mb.quad(R(i,qb-.12,z1),R(i+1,qb-.12,z1),R(i+1,qb-.12,z1+1.1),R(i,qb-.12,z1+1.1),"stad_blue"); mb.quad(R(i,qb-.12,z1+1.1),R(i+1,qb-.12,z1+1.1),R(i+1,qb+3,z1+1.3),R(i,qb+3,z1+1.3),"stad_blue")
         # raking concrete frame on each grid line, stepping out under the upper tier
         p=P[i0]; nq=Q[i0]; tq=np.array([-nq[1],nq[0]]); 
         if near(p)>3.2 and not iscore and (b-1)%nb not in core:
-            Zs=[G(i0,5)-.2,0,5.4,10.9,16.4,21.9,28.4,29.2]
+            tube(fr,R(i0,slab_q(3)+.35,16.5),R(i0,GLQ[4]+.6,22.6),.26,"stad_steel",.2,n=10); Zs=[21.9,28.4,29.2]
             for z0,z1 in zip(Zs,Zs[1:]):
                 if z1<=z0: continue
                 q0,q1=fin_q(z0),fin_q(z1); w=.34; A=[p-nq*q0,p-nq*(q0+1.15),p-nq*(q1+1.15),p-nq*q1]; zz=[z0,z0,z1,z1]
                 V=[(*(a+tq*w),PZ+z) for a,z in zip(A,zz)]+[(*(a-tq*w),PZ+z) for a,z in zip(A,zz)]
-                fr.add(V,[(0,1,2,3),(7,6,5,4),(0,3,7,4),(1,5,6,2),(3,2,6,7)],"concrete")
+                fr.add(V,[(0,1,2,3),(7,6,5,4),(0,3,7,4),(1,5,6,2),(3,2,6,7)],"stad_black")
             for s in(-1,1):                                                      # splayed white props from the frame head to the eaves truss
                 tube(fr,R(i0,.6,29.1),R(i0+s*S//2,.5,30.9),.17,"stad_steel",n=8)
             tube(fr,R(i0,.6,29.1),R(i0,3.6,33.0),.15,"stad_steel",n=6)
         if iscore:                                                               # stair core: in-situ concrete shaft with a glazed slot and flights showing behind it
-            z0=min(G(i,5) for i in range(i0,i0+S+1)); c=mid-nn*3.4; obox(mb,c,nn,tt,7.6,6.7,PZ+z0,PZ+30.2,"concrete"); obox(mb,c,nn,tt,8.1,7.2,PZ+30.2,PZ+30.55,"stad_clad_dark")
+            z0=min(G(i,5) for i in range(i0,i0+S+1)); c=mid-nn*3.4; obox(mb,c,nn,tt,7.6,6.7,PZ+z0,PZ+30.2,"stad_clad_dark"); obox(mb,c,nn,tt,8.1,7.2,PZ+30.2,PZ+30.55,"stad_clad_dark")
             f=mid+nn*.44; w=1.05
             for h in np.arange(0.9,28.5,2.75):
                 a,d=f-tt*w,f+tt*w; mb.quad((*a,PZ+h),(*d,PZ+h),(*d,PZ+h+2.55),(*a,PZ+h+2.55),"window"); obox(mb,f+nn*.03,nn,tt,.22,2*w+.25,PZ+h+2.55,PZ+h+2.75,"concrete_dark")
