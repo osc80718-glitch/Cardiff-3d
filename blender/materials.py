@@ -81,6 +81,8 @@ def texture(m,kind,rgb,rough):
         C=tone(tone(C,rng(noise(P,.35,5),.72,1.25)),rng(noise(P,22,2),.82,1.18)); bump(noise(P,30,2),.25,.01)
     elif kind=="slabs":
         C,j=bricks(.6,.45,.007,sh(1.08),sh(.88),sh(.5)); C=tone(C,rng(noise(P,.3,5),.78,1.12)); bump(j,.2,.005)
+    elif kind=="pavers":     # long granite planks in mixed pink-buff and grey
+        C,j=bricks(1.2,.4,.006,sh(1.16,(1.10,1,.90)),sh(.70,(.94,1,1.06)),sh(.42),.37); C=tone(tone(C,rng(noise(P,.22,4),.86,1.12)),rng(noise(P,3.0,3),.9,1.08)); bump(j,.2,.004)
     elif kind=="ground":
         C=tone(tone(C,rng(noise(P,.035,5),.70,1.25)),rng(noise(P,1.7,6,.7),.72,1.25)); C=mix(rng(noise(P,.09,4),0,.35,.5,.75),C,sh(1.15,(1.35,1.05,.75))); bump(noise(P,5,5,.7),.5,.06)
     elif kind=="water":
