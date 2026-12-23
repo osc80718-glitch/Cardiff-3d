@@ -54,6 +54,9 @@ def pick(r, names, w=None):
     w = np.ones(len(names)) if w is None else np.asarray(w,float); c = np.cumsum(w)/np.sum(w)
     return mi(*names)[np.minimum(np.searchsorted(c, np.asarray(r), side="right"), len(names)-1)]
 def crc(s): return zlib.crc32(s.encode())
+def _starts(n):
+    """running start index of each group of sizes n (empty for no groups)"""
+    return np.r_[0,np.cumsum(n)[:-1]][:len(n)].astype(int)
 def unit(v):
     n = np.linalg.norm(v, axis=-1, keepdims=True); return v/np.maximum(n,1e-9)
 def V3(xy, z): return np.concatenate([xy, np.broadcast_to(np.asarray(z,float)[...,None] if np.ndim(z) else np.full((1,),z), xy.shape[:-1]+(1,))], -1)
@@ -266,7 +269,7 @@ def classify(D):
 # ------------------------------------------------------------------ houses
 def gmed(v, g, n, w=None):
     """median of v within each group 0..n-1 (nan where empty)"""
-    w = ~np.isnan(v) if w is None else w&~np.isnan(v); v, g = v[w], g[w]; o = np.lexsort((v,g)); v, g = v[o], g[o]; cnt = np.bincount(g,minlength=n); st = np.r_[0,np.cumsum(cnt)[:-1]]
+    w = ~np.isnan(v) if w is None else w&~np.isnan(v); v, g = v[w], g[w]; o = np.lexsort((v,g)); v, g = v[o], g[o]; cnt = np.bincount(g,minlength=n); st = _starts(cnt)
     r = np.full(n,np.nan); k = cnt>0; r[k] = (v[st[k]+(cnt[k]-1)//2]+v[st[k]+cnt[k]//2])/2; return r
 def bigrect(U, V, inside):
     """largest axis-aligned rectangle inside a small polygon given in its own axes"""
@@ -371,7 +374,7 @@ def houses(D, E):
     lod = np.where((dc<1650)|(db<650),3,np.where((dc<2900)|(db<1300),2,1)); em = D.emit[ix]
     D.htop = np.full(D.n,np.nan); D.htop[ix] = ze
     # rank along the row, for paired doors and rear wings
-    pos = (X*u[np.r_[np.zeros(0,int),[0]]] if False else X*u).sum(1); o = np.lexsort((pos,row)); rk = np.empty(n,int); rk[o] = np.arange(n)-np.r_[0,np.cumsum(cnt)[:-1]][row[o]]; odd = rk%2==1
+    pos = (X*u[np.r_[np.zeros(0,int),[0]]] if False else X*u).sum(1); o = np.lexsort((pos,row)); rk = np.empty(n,int); rk[o] = np.arange(n)-_starts(cnt)[row[o]]; odd = rk%2==1
     # --- shell: walls and roof
     zl = zb-1.0; a = em
     E.wall(BR[a],BL[a],zl[a],ze[a],rear[a],tl[a]); k = a&~okL; E.wall(BL[k],FL[k],zl[k],ze[k],np.where(nbL[k]>=0,rear[k],np.where(single[k]|semi[k],wall[k],rear[k])),tl[k]); k = a&~okR; E.wall(FR[k],BR[k],zl[k],ze[k],np.where(nbR[k]>=0,rear[k],np.where(single[k]|semi[k],wall[k],rear[k])),tl[k])
@@ -393,7 +396,7 @@ def houses(D, E):
     stack(em&old&pairp,(mL+mR)/2,1.3); stack(em&old&det&~across&(hipm),(mL+mR)/2+e1*(W*.12)[:,None],.8); stack(em&old&det&~across&~hipm,mR-e1*.35,.8); stack(em&old&across,(FL+FR+BL+BR)/4+v*(tot*.15)[:,None],.8)
     c0 = np.concatenate(c0); cw = np.concatenate(cw); ck = np.concatenate(ck); ex, ey = e1[ck], np.stack([-e1[ck][:,1],e1[ck][:,0]],1); hc = np.where(vic[ck],1.15,.9)+.35*rnd(h[ck],29); zt = zr[ck]+hc
     cm = np.where(np.isin(fam[ck],[1,2,3]),wall[ck],pick(rnd(rh[ck],30),["bl_red2","bl_brown1","bl_buff2","bl_red1","bl_dash1"])); E.box(c0,ex,ey,.55,cw,zr[ck]-.8,zt,cm,tl[ck]); q = lod[ck]==3; E.box(c0[q],ex[q],ey[q],.67,cw[q]+.12,zt[q]-.22,zt[q]-.08,cm[q],tl[ck][q])
-    q = np.where(lod[ck]>=2)[0]; npot = np.where(lod[ck[q]]==3,np.where(cw[q]>1.2,4,2),2); rp = np.repeat(q,npot); jp = np.arange(len(rp))-np.repeat(np.r_[0,np.cumsum(npot)[:-1]],npot); f = (jp+.5)/np.repeat(npot,npot)-.5
+    q = np.where(lod[ck]>=2)[0]; npot = np.where(lod[ck[q]]==3,np.where(cw[q]>1.2,4,2),2); rp = np.repeat(q,npot); jp = np.arange(len(rp))-np.repeat(_starts(npot),npot); f = (jp+.5)/np.repeat(npot,npot)-.5
     keepp = rnd(h[ck[rp]]+jp.astype(np.uint64),31)<.9; rp, f, jp = rp[keepp], f[keepp], jp[keepp]; E.box(c0[rp]+ey[rp]*(f*(cw[rp]-.1))[:,None],ex[rp],ey[rp],.21,.21,zt[rp],zt[rp]+.32+.16*rnd(h[ck[rp]]+jp.astype(np.uint64),32),MI["bl_pot"],tl[ck][rp])
     # --- rear wings and extensions of rows
     annexes(D,E,dict(ix=ix,sel=em&par&(tot-Dm>1.2),BL=BL,BR=BR,e2=unit(v+0*u),dl=S,u=u,v=v,vic=vic,odd=odd,zb=zb,ze=ze,fh=fh,gf=gf,st=st,rear=rear,roof=roofm,h=h,lod=lod,tl=tl,semi=semi,ci=ci,X=X,rise=rise,pitch=pitch))
@@ -784,7 +787,7 @@ def facades(E, F):
     L = np.linalg.norm(q-p,axis=1); d = (q-p)/L[:,None]; nn = np.stack([d[:,1],-d[:,0]],1); K = np.arange(len(L)); P = lambda k,u,z,w=0: V3(p[k]+d[k]*np.asarray(u)[...,None]-nn[k]*(np.asarray(w)*np.ones(len(k)))[...,None],z)
     def rep(k, n):
         """repeat edges k n times each -> (edge index, running number)"""
-        r = np.repeat(k,n); return r, np.arange(len(r))-np.repeat(np.r_[0,np.cumsum(n)[:-1]][:len(n)],n)
+        r = np.repeat(k,n); return r, np.arange(len(r))-np.repeat(_starts(n),n)
     fz = lambda k,f: np.where(f==0,f0[k],f0[k]+gf[k]+(f-1)*fh[k]); fht = lambda k,f: np.where(f==0,gf[k],fh[k])
     E.wall(p,q,zb,f0,wall,t); body = f0+gf+(nf-1)*fh; k = K[(zt-body>.02)&(S!=STY["shed"])&(S!=STY["blank"])&(S!=STY["church"])]; E.wall(p[k],q[k],body[k],zt[k],wall[k],t[k])
     # ---- shop and lobby ground floors
@@ -844,6 +847,7 @@ def facades(E, F):
 # ------------------------------------------------------------------ meshes
 def meshes(E, col):
     import bpy
+    if not E.q: return 0
     Q, qm, qt = np.concatenate(E.q), np.concatenate(E.qm), np.concatenate(E.qt); E.q = E.qm = E.qt = None
     d1, d2 = Q[:,2]-Q[:,0], Q[:,3]-Q[:,1]; ok = (np.cross(d1,d2)**2).sum(1)>4e-6; Q, qm, qt = Q[ok], qm[ok], qt[ok]
     if E.t: Tr, tm, tt = np.concatenate(E.t), np.concatenate(E.tm), np.concatenate(E.tt); ok = (np.cross(Tr[:,1]-Tr[:,0],Tr[:,2]-Tr[:,0])**2).sum(1)>4e-6; Tr, tm, tt = Tr[ok], tm[ok], tt[ok]

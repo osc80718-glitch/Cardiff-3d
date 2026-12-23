@@ -784,7 +784,7 @@ def traffic(C,star,box):
         k=r.choice(len(pr),len(P),p=pr)
         for i,n in enumerate(cars): out[n].append(P[k==i])
     for c in C:
-        if c.net!=VEH or c.len<12: continue
+        if c.net!=VEH or c.len<12 or "Barrage" in c.l.name: continue                 # the barrage road is closed to public traffic
         k=kind(c.l); a,z=clean(c); g=c.st=="g"
         if len(a)<2: continue
         P=Path2(a,None if g else z); s=_cum(c.xy); gaps=[(s[i],max(d.w/2 for d,_ in star[n])+6.5) for i,n in enumerate(c.n) if n in star]+[(0,3),(P.L,3)]
