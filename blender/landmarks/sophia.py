@@ -1,8 +1,12 @@
 """Sophia Gardens cricket ground (Glamorgan). Field shape, stand outlines and positions come from the Overture/OSM footprints.
 Published: Fosters Grandstand 91 m long on one level of about 4,860 seats with a 9 m cantilevered roof of stretched white membrane, scoreboard and
 groundstaff building at its end, a second membrane seating cover, a pavilion with balconies. Heights, rakes and floodlight positions are estimates."""
+import os, sys
 from common import *
 import shapely.ops
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from cathays import Fr
+from station import words
 ID=dict(ncc='7241fb52-cdf4-47de-a843-a6c27db97eb8',members='ce42b703-dde1-41f3-9133-e5ed3bc9583e',pav='26633955-74aa-426d-965a-6c4d28dc7e24',family='4bb0e281-bad8-41e6-8464-1697f4c020e1',
  sa='8cd7096a-d9c2-4f70-b40c-87af70c7ff83',score='d2eb199c-c568-4774-9033-cc1b8dde0573',grand='785745d3-748a-46a8-9b24-321df290e620',croeso='47bd8005-4deb-45f7-917b-ac5b2bc982d6',
  castell='5710eae3-0749-4aa0-9a4e-8a7b0496010a',terrace='7a07cab4-bbd9-4090-8ab6-d0187e268a01')
@@ -17,6 +21,7 @@ def mats():
     mat('sg_steel',(222,225,226),.42,.1,kind='plain'); mat('sg_galv',(150,154,156),.5,.5,kind='plain'); mat('sg_membrane',(224,224,218),.6,0,kind='plain'); mat('sg_clad',(176,182,186),.45,.3,kind='plain')
     mat('sg_dark',(78,86,96),.5,.2,kind='plain'); mat('sg_void',(30,31,34),.9,0,kind='plain'); mat('sg_led',(250,248,236),.4,0,kind='plain'); mat('sg_screen',(20,24,30),.25,0,kind='plain')
     mat('sg_navy',(36,48,84),.6,0,kind='plain'); mat('sg_ad1',(204,204,200),.6,0,kind='plain'); mat('sg_ad2',(48,96,70),.6,0,kind='plain'); mat('sg_ad3',(150,40,46),.6,0,kind='plain'); mat('sg_roof',(172,178,182),.5,.25,kind='ribs')
+    mat('sg_red',(200,36,40),.5,0,kind='plain'); mat('sg_timber',(158,112,76),.75,0,kind='boards'); mat('sg_timber2',(116,96,82),.75,0,kind='boards')
     for n,c in(('sg_seat',(44,74,128)),('sg_seat2',(54,86,140)),('sg_seat_w',(200,200,194)),('sg_seat_g',(56,112,84))): seat_mat(n,c)
 def seat_mat(name,rgb):
     import bpy
@@ -50,7 +55,7 @@ class Line:
         """panel between stations t0,t1 from (offset o0,z0) up to (o1,z1), facing outwards"""
         a,b=(t0,t1) if s.e[0]*s.n[1]-s.e[1]*s.n[0]<0 else (t1,t0); mb.quad((*s.at(a,o0),z0),(*s.at(b,o0),z0),(*s.at(b,o1),z1),(*s.at(a,o1),z1),m)
     def box(s,mb,t0,t1,o0,o1,z0,z1,m,top=None): obox(mb,s.at((t0+t1)/2,(o0+o1)/2),s.e,s.n,t1-t0,abs(o1-o0),z0,z1,m,top)
-def terrace(mb,foot,front,n,dep,z0,rise,seat=None,aisle=9.0,base=None,d0=0.0,tread="concrete",rail=False):
+def terrace(mb,foot,front,n,dep,z0,rise,seat=None,aisle=9.0,base=None,d0=0.0,tread="concrete",rail=False,openback=False):
     """stepped rows parallel to a front polyline that overshoots the footprint, clipped to the footprint; returns the top tread level"""
     base=z0-2 if base is None else base; off=lambda d:front.buffer(d,cap_style="flat",join_style="mitre"); rp=foot.representative_point()
     side=1 if front.offset_curve(3).distance(rp)<front.offset_curve(-3).distance(rp) else -1
@@ -58,7 +63,12 @@ def terrace(mb,foot,front,n,dep,z0,rise,seat=None,aisle=9.0,base=None,d0=0.0,tre
     for k in range(n):
         z=z0+k*rise
         for p in polys(slab[k]):
-            if p.area>.5: mb.walls(p,base if k==0 else z-rise,z,tread)
+            if p.area<=.5: continue
+            if not openback: mb.walls(p,base if k==0 else z-rise,z,tread); continue
+            c=[np.array(v[:2]) for v in shapely.geometry.polygon.orient(p,1.0).exterior.coords]                  # risers only: the back and sides stay open
+            for u,v in zip(c,c[1:]):
+                if foot.exterior.distance(shapely.Point(*((u+v)/2)))>.05: mb.quad((*u,z-rise),(*v,z-rise),(*v,z),(*u,z),tread)
+                elif k==0 and front.distance(shapely.Point(*((u+v)/2)))<d0+.3: mb.quad((*u,base),(*v,base),(*v,z),(*u,z),tread)
         for p in polys(slab[k].difference(slab[k+1]) if k<n-1 else slab[k]):
             if p.area>.05: mb.flat(p,z,tread)
         if not seat: continue
@@ -85,6 +95,30 @@ def terrace(mb,foot,front,n,dep,z0,rise,seat=None,aisle=9.0,base=None,d0=0.0,tre
                 tube(mb,(*x,z),(*x,z+1.12),.03,"sg_steel",n=4)
                 for h in(.4,.75,1.12): tube(mb,(*x,z+h),(*y,z+h),.025,"sg_steel",n=4)
     return z0+(n-1)*rise
+def steelback(mb,ln,ztop,zfr,depth,base,bay=5.6,stairs=(),shop=9.0):
+    """open rear of a stand, from photographs: white columns, raking beams under the terracing, splayed struts carrying the top walkway, zig-zag stairs"""
+    n=max(1,round(ln.L/bay)); w=ln.L/n; W="sg_steel"; zu=lambda o:ztop-.55+(ztop-zfr)*min(0,o+2.0)/(depth-2.0); A=lambda t,o,z:(*ln.at(t,o),z)
+    for i in range(n+1):
+        t=i*w; tube(mb,A(t,-.5,base),A(t,-.5,ztop),.17,W,n=8); tube(mb,A(t,-7.5,base),A(t,-7.5,zu(-7.5)),.15,W,n=8); tube(mb,A(t,0,ztop-.35),A(t,-depth+1,zu(-depth+1)),.2,W,n=6)
+        tube(mb,A(t,-7.5,base+2.2),A(t,-.5,ztop-3.0),.09,W,n=6); tube(mb,A(t,-.5,ztop-3.4),A(t,1.5,ztop-.3),.1,W,n=6); tube(mb,A(t,-.5,base+4.1),A(t,-7.5,base+4.1),.1,W,n=6)
+        if i<n:
+            for o,z in((-.5,base+4.1),(-7.5,base+4.1),(-.5,ztop-3.4)): tube(mb,A(t,o,z),A(t+w,o,z),.1,W,n=6)
+            if i%4==1: tube(mb,A(t,-.5,base+.2),A(t+w,-.5,base+4),.07,W,n=6); tube(mb,A(t+w,-.5,base+.2),A(t,-.5,base+4),.07,W,n=6)
+            for q in range(4): tube(mb,A(t+w*q/4,1.55,ztop-.2),A(t+w*q/4,1.55,ztop+1.1),.03,W,n=4)
+    ln.box(mb,0,ln.L,-1.2,1.6,ztop-.3,ztop-.08,"concrete"); ln.box(mb,0,ln.L,1.55,1.68,ztop-.5,ztop+.02,W); [tube(mb,A(0,1.55,ztop+h),A(ln.L,1.55,ztop+h),.03,W,n=5) for h in(.35,.7,1.1)]
+    ln.quad(mb,.5,ln.L-.5,-shop,base,-shop,min(zu(-shop)-.2,base+4.0),"sg_navy")
+    for i in range(int(ln.L//9)):                                              # kiosks and doors under the seats
+        t=3+i*9.0; ln.quad(mb,t,t+4.2,-shop+.06,base+1.0,-shop+.06,base+2.7,"sg_void" if i%2 else "window"); ln.box(mb,t-.1,t+4.3,-shop,-shop+.3,base+2.7,base+3.1,"sg_ad1")
+    for t in stairs:
+        nf=max(2,round((ztop-base)/2.7)); h=(ztop-base)/nf; l=5.2
+        for j in range(nf):
+            z=base+j*h; a,b=(t,t+l) if j%2==0 else (t+l,t); o=2.6
+            for q in range(13): x=a+(b-a)*(q+.5)/13; ln.box(mb,x-.21,x+.21,o-.7,o+.7,z+h*(q+1)/13-.06,z+h*(q+1)/13,"sg_galv")
+            for e in(o-.75,o+.75):
+                tube(mb,A(a,e,z),A(b,e,z+h),.1,W,n=5); [tube(mb,A(a,e,z+y),A(b,e,z+h+y),.028,W,n=5) for y in(.45,.8,1.1)]
+                for q in range(6): x=a+(b-a)*q/5; tube(mb,A(x,e,z+h*q/5),A(x,e,z+h*q/5+1.1),.025,W,n=4)
+            c=b+(1 if b>a else -1)*.8; ln.box(mb,c-.8,c+.8,o-.8,o+.8,z+h-.12,z+h,"sg_galv"); [tube(mb,A(b,e,z+h+1.1),A(c+(c-b),e,z+h+1.1),.028,W,n=4) for e in(o-.8,o+.8)]
+        for x in(t-1.5,t+l+1.5): tube(mb,A(x,3.4,base),A(x,3.4,ztop-.1),.1,W,n=6); tube(mb,A(x,1.7,base),A(x,1.7,ztop-.1),.1,W,n=6)
 def canopy(mb,ln,bays,front,back,zf,zb,zfoot,rise=.9,scallop=.8):
     """tensile roof on cantilever steel frames. ln: line of the frame feet; front/back: offsets of the two edges; zf/zb their heights"""
     g=6; w=ln.L/bays
@@ -170,7 +204,13 @@ def build_open_stands(col):
     # Castell Howell Stand
     g=poly("castell"); terrace(mb,g,ext((-935.7,1061.8),(-993.1,1113.0)),14,.82,FZ+1.0,.36,mix,rail=True,base=8)
     # Croeso Stand, fanning round the southern corner
-    g=poly("croeso"); terrace(mb,g,ext((-935.7,1061.8),(-915.6,1060.7)),26,.82,FZ+1.0,.36,mix,rail=True,base=8,aisle=8)
+    g=poly("croeso"); zt=terrace(mb,g,ext((-935.7,1061.8),(-915.6,1060.7)),26,.82,FZ+1.0,.36,mix,rail=True,base=8,aisle=8,openback=True)
+    ln=Line((-945.6,1033.6),(-906.2,1032.6),(-925,1000)); steelback(mb,ln,zt,FZ+1.0,22.0,8.4,5.6,stairs=(33.5 if ln.at(39)[0]>ln.at(0)[0] else 1.0,)); canopy(mb,Line(ln.at(-1,-1.2),ln.at(30,-1.2),(-930,1147)),5,9.4,.4,zt+5.6,zt+3.6,zt-.3,.7,.8)
+    f=Fr(ln.p0,ln.p1); x=lambda t:t; b0=1.0                                    # banners over the gate
+    for j,(m,m2,tx) in enumerate((("sg_ad1","sg_red","Croeso."),("sg_navy","sg_red",""),("sg_ad1","sg_red","Welcome."))):
+        a,b=b0+j*9.0,b0+(j+1)*9.0-.06; ln.box(mb,a,b,1.70,1.80,zt-.1,zt+1.35,m); ln.box(mb,a,b,1.70,1.80,zt-1.9,zt-.16,m2)
+        if tx: words(mb,f,tx,(a+b)/2,zt-1.45,4.6,"sg_led",1.83)
+    words(mb,f,"SOPHIA GARDENS",b0+4.5,zt+.4,6.0,"sg_navy",1.83); words(mb,f,"GERDDI SOPHIA",b0+22.5,zt+.4,6.0,"sg_navy",1.83)
     # Members Stand
     g=poly("members"); front=LineString([(-985,1110),(-994.3,1114.1),(-1000.5,1119.9),(-1004.7,1126.1),(-1005.9,1128.0),(-1010.4,1137.7),(-1018,1160)]); terrace(mb,g,front,18,.82,FZ+.9,.36,lambda k,j:"sg_seat_g" if k>13 else mix(k,j),rail=True,base=8,aisle=8)
     # family stand by the pavilion
@@ -181,7 +221,7 @@ def build_open_stands(col):
     terrace(mb,P[1],ext((-877.4,1188.2),(-899.4,1208.3)),9,.82,FZ+.8,.36,mix,aisle=10,rail=True,base=8.6)
     terrace(mb,P[2],LineString([(-890,1203),(-873.8,1187.4),(-863.0,1177.0),(-857.2,1168.7),(-841.6,1141.8),(-841.2,1134.7),(-850.2,1117.0),(-857,1104)]),5,.82,FZ+.5,.3,mix,aisle=11,rail=True,base=8.6)
     # back of the Croeso and Castell Howell stands: cladding bays with doors to the concourse kiosks
-    for k,p0,p1,top in(("croeso",(-944.9,1033.0),(-906.3,1032.8),5.6),("castell",(-957.8,1055.6),(-944.0,1042.5),4.9)):
+    for k,p0,p1,top in(("castell",(-957.8,1055.6),(-944.0,1042.5),4.9),):
         ln=Line(p0,p1,(-960,1000)); n=max(1,round(ln.L/3.2)); w=ln.L/n
         for i in range(n):
             ln.quad(mb,i*w+.03,(i+1)*w-.03,.5 if k=="croeso" else .06,9.6+2.6,.5 if k=="croeso" else .06,FZ+top,"sg_clad")
@@ -189,41 +229,35 @@ def build_open_stands(col):
     mb.finish(col)
 
 def build_terrace(col):
-    """hospitality terrace behind the Castell Howell Stand: two glazed floors, a balcony over the seats and the second membrane cover"""
-    mb=MB("sophia_hospitality"); ln=Line((-1003.4,1101.0),(-957.8,1059.8),(-930,1147)); g=building(ID["terrace"])[1]; z0=8.2
-    mb.prism(g.buffer(-.25),z0,FZ+5.9,"render_white"); b=g.buffer(.0); mb.prism(b,FZ+5.9,FZ+6.25,"concrete","paving"); mb.prism(g.buffer(-3.2,join_style="mitre"),FZ+6.25,FZ+9.0,"render_white","roof_flat")
-    fr=Line((-994.7,1093.9),(-962.5,1064.7),(-930,1147)); bk=Line((-1005.0,1090.0),(-962.5,1050.3),(-1010,1050))
-    i=Line(fr.at(3.6,-3.2),fr.at(fr.L-3.4,-3.2),(-930,1147)); glazed(mb,i,0,i.L,.22,FZ+6.25,FZ+8.8,1.8,.1,"glass")
-    for k in range(int(bk.L//3.3)):                                             # rear elevation: strip windows, doors and downpipes
+    """media centre over the Castell Howell Stand, from photographs: a white block carrying the lettering, then a long dark-glazed box under a thin white roof"""
+    mb=MB("sophia_media_centre"); g=building(ID["terrace"])[1]; z0=8.2; fr=Line((-1003.4,1101.0),(-957.8,1059.8),(-930,1147)); L=fr.L; D=9.2; f=Fr(fr.p0,fr.p1) if Fr(fr.p0,fr.p1).n@fr.n>0 else Fr(fr.p1,fr.p0); s=1 if f.p@fr.e<f.q@fr.e else -1
+    T=lambda t:t if s>0 else L-t                                               # t from the north-west end; the white block stands at the south-east end
+    B=lambda a,b,o0,o1,lo,hi,m,top=None:fr.box(mb,a,b,o0,o1,lo,hi,m,top)
+    mb.prism(g.buffer(-.25),z0,FZ+5.9,"render_white","roof_flat"); w0=L-13.5
+    B(w0,L,-D,.9,FZ+5.0,FZ+12.5,"render_white","roof_flat"); B(1,w0,-D,.4,FZ+5.6,FZ+7.3,"render_white"); B(1.4,w0,-D+.3,-.9,FZ+7.3,FZ+11.7,"sg_dark"); B(1,w0,-D+.2,.2,FZ+7.15,FZ+7.35,"concrete")
+    glazed(mb,fr,1.4,w0-.1,-.45,FZ+7.35,FZ+11.5,1.9,0,"window","sg_dark"); glazed(mb,fr,1.4,w0-.1,-.38,FZ+7.35,FZ+8.3,1.9,0,"window","sg_dark"); glazed(mb,fr,2,w0-1,.44,FZ+6.0,FZ+6.8,2.6,0,"window","sg_dark")
+    B(-.6,w0+.4,-D-.4,2.6,FZ+11.75,FZ+12.05,"render_white","roof_flat"); n=8
+    for i in range(n+1): t=1.2+(w0-1.6)*i/n; tube(mb,(*fr.at(t,.0),FZ+7.3),(*fr.at(t,1.9),FZ+11.8),.07,"sg_steel",n=8)
+    c=T((w0+L)/2); words(mb,f,"CANOLFAN Y CYFRYNGAU",c,FZ+10.9,7.6,"sg_dark",.93); words(mb,f,"sophia gardens",c,FZ+9.6,9.2,"sg_navy",.93); words(mb,f,"MEDIA CENTRE",c,FZ+8.6,4.8,"sg_dark",.93)
+    bk=Line((-1005.0,1090.0),(-962.5,1050.3),(-1010,1050))
+    for k in range(int(bk.L//3.3)):                                             # rear elevation: strip windows and downpipes
         t=1.6+k*3.3
         if t+2.6>bk.L: break
         for lv in(1.1,3.9): bk.box(mb,t,t+2.2,-.27,-.13,FZ+lv-.08,FZ+lv,"portland"); bk.quad(mb,t+.05,t+2.15,-.20,FZ+lv,-.20,FZ+lv+1.35,"window")
         if k%4==2: tube(mb,(*bk.at(t+2.75,-.12),9),(*bk.at(t+2.75,-.12),FZ+5.9),.06,"sg_dark",n=6)
-    for L_ in(fr,bk):                                                           # glass balustrade on the terrace
-        n=round(L_.L/1.6); w=L_.L/n
-        for k in range(n): L_.quad(mb,k*w+.04,(k+1)*w-.04,-.12,FZ+6.3,-.12,FZ+7.25,"glass"); tube(mb,(*L_.at(k*w,-.12),FZ+6.25),(*L_.at(k*w,-.12),FZ+7.35),.03,"sg_steel",n=5)
-        tube(mb,(*L_.at(0,-.12),FZ+7.35),(*L_.at(L_.L,-.12),FZ+7.35),.035,"sg_steel",n=6)
-    canopy(mb,Line(fr.at(-2,0),fr.at(fr.L+1,0),(-930,1147)),6,3.4,-8.4,FZ+11.4,FZ+9.6,FZ+6.1,.7,.7)
     mb.finish(col)
 
 def build_grandstand(col):
     mb=MB("sophia_grandstand"); g=building(ID["grand"])[1]; f0,f1=(-915.6,1060.7),(-853.4,1116.8); fl=LineString([np.array(f0)*1.3-np.array(f1)*.3,np.array(f1)*1.3-np.array(f0)*.3])
     ln=Line(f0,f1,(-930,1147)); base=8.2; seats=lambda k,j:"sg_seat_w" if k in(12,13) else ("sg_seat2" if (j*5+k//5)%6==0 else "sg_seat")
-    top=terrace(mb,g.buffer(-.05),fl,27,.84,FZ+1.1,.385,seats,aisle=10.2,base=base,rail=True)
+    top=terrace(mb,g.buffer(-.05),fl,27,.84,FZ+1.1,.385,seats,aisle=10.2,base=base,rail=True,openback=True)
     # vomitories half way up, on alternate gangways
     m=round(ln.L/10.2)
     for i in range(1,8,2):
         t=ln.L*i/m; d=11*.84; z=FZ+1.1+11*.385; ln.box(mb,t-1.25,t+1.25,-d-5.4,-d,z-.4,z+2.35,"concrete"); ln.quad(mb,t-.95,t+.95,-d+.03,z,-d+.03,z+2.1,"sg_void")
         for s in(-1.25,1.13): ln.box(mb,t+s,t+s+.12,-d,-d+2.4,z-1.3,z+1.0,"concrete")
-    # rear elevation to the Sport Wales side: ground-floor concourse, white columns, cladding bays and a strip window under the back row
-    bk=Line((-896.6,1040.9),(-833.5,1098.7),(-860,1050)); n=round(bk.L/6.1); w=bk.L/n; zt=top
-    for i in range(n):
-        a,b=i*w,(i+1)*w; glazed(mb,bk,a+.35,b-.35,.10,base+1.2,base+4.0,1.35,.5) if i%4!=1 else [bk.quad(mb,a+.4,b-.4,.08,base+1,.08,base+4.0,"sg_dark"),bk.quad(mb,a+1.6,b-1.6,.10,base+1,.10,base+3.4,"sg_void")]
-        for k in range(3):
-            c=(b-a)/3; bk.quad(mb,a+k*c+.02,a+(k+1)*c-.02,.12,base+4.2,.12,base+7.1,"sg_clad"); bk.quad(mb,a+k*c+.02,a+(k+1)*c-.02,.12,base+8.5,.12,zt+1.0,"sg_clad")
-        glazed(mb,bk,a+.2,b-.2,.13,base+7.15,base+8.45,1.5)
-        tube(mb,(*bk.at(a,.55),base),(*bk.at(a,.55),zt+.9),.16,"sg_steel",n=10)
-    bk.box(mb,0,bk.L,.0,.5,base+4.0,base+4.2,"concrete"); bk.box(mb,-.2,bk.L+.2,-.1,.35,zt+1.0,zt+1.2,"sg_dark")
+    # open steel rear towards Sport Wales, as photographed
+    bk=Line((-896.6,1040.9),(-833.5,1098.7),(-860,1050)); zt=top; steelback(mb,Line(bk.at(.4,-1.2),bk.at(bk.L-.4,-1.2),(-860,1050)),zt,FZ+1.1,23.5,base,6.1,stairs=(14.0,64.0))
     # the 9 m cantilevered membrane roof over the back rows
     r=Line(bk.at(-1.5),bk.at(bk.L+1.5),(-930,1147)); canopy(mb,r,10,10.6,.9,zt+7.4,zt+4.2,zt-.5,1.0,.9)
     # commentary and camera gantry hung centrally under the roof
@@ -280,6 +314,13 @@ def build_pavilion(col):
         l=np.linalg.norm(q-p); m=(p+q)/2
         if l<3.5 or fr.n@(m-fr.p0)>-10: continue
         W_=Line(p,q,m+np.array([(q-p)[1],-(q-p)[0]])/l); k=int(l//2.9)
+        if l>24:                                                               # the entrance front: boarded base, white upper wall with a long glass strip, tall glazed hall, timber sign panel
+            f=Fr(p,q); h0,h1=l*.60,l*.78
+            for a_,b_ in((0,h0),(h1,l)):
+                W_.box(mb,a_+.2,b_-.2,0,.12,base+.2,FZ+3.3,"sg_timber"); W_.box(mb,a_,b_,0,.35,FZ+3.3,FZ+6.4,"render_white"); W_.box(mb,a_,b_,0,.35,FZ+9.3,FZ+10.7,"render_white"); glazed(mb,W_,a_+.3,b_-.3,.33,FZ+6.4,FZ+9.3,1.7,0,"window","sg_dark")
+                for i in range(int((b_-a_)//9)): t=a_+2.5+i*9.0; W_.box(mb,t,t+2.4,.1,.16,base+.3,FZ+2.5,"sg_void"); W_.box(mb,t-.3,t-.1,0,.3,base,FZ+3.3,"sg_dark"); W_.box(mb,t+4.2,t+6.0,.34,.38,FZ+4.4,FZ+5.0,"sg_dark")
+            glazed(mb,W_,h0+.8,h1-.8,.55,base+.3,FZ+10.6,1.9,0,"window","sg_steel"); [W_.box(mb,h0+.8,h1-.8,.45,.66,z,z+.12,"sg_steel") for z in(FZ+2.2,FZ+4.9,FZ+7.6)]; [W_.box(mb,x-.5,x+.5,0,.9,base,FZ+11.3,"render_white") for x in(h0+.4,h1-.4)]
+            t=h0-13; W_.box(mb,t,t+10.5,.3,.7,FZ+3.0,FZ+6.9,"sg_timber2"); c=t+5.25 if f.d@W_.e>0 else l-t-5.25; words(mb,f,"SOPHIA",c,FZ+5.1,5.0,"sg_led",.72); words(mb,f,"GARDENS",c,FZ+3.8,6.2,"sg_led",.72); continue
         for i in range(k):
             t=(l-k*2.9)/2+i*2.9+.6
             for z in(FZ+.8,FZ+4.3,FZ+7.8): W_.quad(mb,t,t+1.7,.03,z,.03,z+1.6,"window"); W_.box(mb,t-.1,t+1.8,0,.14,z-.1,z,"sg_dark"); W_.box(mb,t-.1,t+1.8,0,.12,z+1.6,z+1.7,"sg_dark"); [W_.box(mb,t+x,t+x+.07,0,.1,z,z+1.6,"sg_dark") for x in(-.05,.82,1.68)]
