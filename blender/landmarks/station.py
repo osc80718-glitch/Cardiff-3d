@@ -102,7 +102,6 @@ def hall(col):
             for i in range(12): pilaster(k,e,min(max(i*bw,.5),e.L-.5),4.4,zE,.7,.14)
         if bi==3: a=e.L/2; rel(k,e,Polygon(opoly(a,.85,3.0,5.9,"round",g=.3)).difference(Polygon(opoly(a,.85,3.0,5.9,"round"))),0,.14,ST); rel(k,e,Polygon(opoly(a,.85,3.0,5.9,"round")),0,.03,"render_cream",sides=False)
     # shops and doors behind the canopy
-    names={0:None,1:"WHSmith",2:None,8:"Burger King",9:None,10:"Coffee"}
     for i in range(11):
         a=cx(i); o=(a,.05,w-1.25,can-.5,None); g=opoly(*o); k.add([f(*p,0) for p in g]+[f(*p,-.6) for p in g],[(j,(j+1)%4,(j+1)%4+4,j+4) for j in range(4)],ST)
         if 3<=i<=7: BY.curtain(k,Fr(f(a-w/2+.62,0,-.45)[:2],f(a+w/2-.62,0,-.45)[:2]),.05,can-.45,"cs_glass",1.02,2,.035,0,"door_bronze",.1); rbox(k,f,a-w/2+.62,a+w/2-.62,2.5,2.72,-.5,-.25,"door_bronze")
