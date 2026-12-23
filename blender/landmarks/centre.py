@@ -293,13 +293,14 @@ def new_theatre(col):
     for f in edges(R):
         if f.L<8.5: continue
         n=max(1,int(round(f.L/3.6))); w=f.L/n; O=[(w*(i+.5),G+z,1.2,h,None) for z,h in((5.3,2.2),(9.4,1.9)) for i in range(n) if i%3]; wall(k,f,G-1.6,G+13.2,O,"st_white"); [sash(k,f,o,"st_white","st_white") for o in O]; strg(k,f,G+4.6,.35,.25,"st_white"); T.cornice(k,f,G+12.6,.6,.6,"st_white"); rbox(k,f,0,f.L,G-1.6,G+.9,0,.1,"st_grit"); [rbox(k,f,w*(i+.5)-.7,w*(i+.5)+.7,G+1.2,G+3.4,0,.1,"sh_red") for i in range(1,n,3)]
-    k.flat(P,G+13.2,"roof_flat"); X=P.buffer(-6); x,y,a,b,ro=obb(P); k.bx(x-10,y,G+13,24,20,7.5,"st_red2",ro); k.bx(x-10,y,G+20.5,24.6,20.6,.4,"roof_metal",ro)          # fly tower
-    TC=t_column(4.6,.5,"ionic",B,16); ZC=G+10.0
+    k.flat(P.difference(Point(c).buffer(r+7).difference(Point(c).buffer(r-.6))),G+13.2,"roof_flat"); X=P.buffer(-6); x,y,a,b,ro=obb(P); k.bx(x-10,y,G+13,24,20,7.5,"st_red2",ro); k.bx(x-10,y,G+20.5,24.6,20.6,.4,"roof_metal",ro)          # fly tower
+    TC=t_column(4.6,.5,"ionic",B,16); ZC=G+10.0; h_=(A[1]-A[0])/2; U=[np.array([math.cos(a),math.sin(a)]) for a in A]
+    def band(o0,o1,z0,z1,m=B): k.prism(Polygon([c+(r+o1/math.cos(h_))*u for u in U]+[c+(r+o0/math.cos(h_))*u for u in U[::-1]]),z0,z1,m,m,True)      # one mitred ring round the drum
+    [band(-.1,o,z,z+h) for z,h,o in((G+4.4,.35,.2),(G+8.0,.3,.22),(ZC-.55,.6,.75),(ZC+4.6,.6,.72),(ZC+5.2,.3,1.05))]; band(-.4,-.2,ZC+5.2,ZC+6.0)
     for i,(p,q) in enumerate(zip(C,C[1:])):
         f=Fr(p,q); L=f.L; a=L/2; o1=(a,G+5.6,1.2,2.2,None); o2=(a,ZC+.7,1.3,3.0,None); d=(a,G+.05,L-.7,3.1,None); wall(k,f,G-1.5,G+4.4,[d],B); glaze(k,f,d,.3,3,1,"sh_red" if i%2 else "window","sh_red",B,.09); wall(k,f,G+4.4,ZC-.6,[o1],rb); sash(k,f,o1,B,rb,nx=2,nz=4); wall(k,f,ZC-.6,ZC+5.2,[o2],rb); sash(k,f,o2,B,rb,nx=2,nz=4)
-        for z,h,o in((G+4.4,.35,.2),(G+8.0,.3,.22),(ZC-.55,.6,.75)): rbox(k,f,-.08,L+.08,z,z+h,-.1,o,B)
         for x in(-.02,.42): g=f(x+.0,0,.42); k.stamp(TC,g[0],g[1],ZC,f.r)
-        rbox(k,f,-.25,L+.25,ZC+4.6,ZC+5.2,-.2,.72,B); rbox(k,f,-.4,L+.4,ZC+5.2,ZC+5.5,-.3,1.05,B); [rbox(k,f,x-.09,x+.09,ZC+5.0,ZC+5.2,.7,1.0,B) for x in np.arange(.2,L,.55)]; balus(k,f,ZC+5.5,1.15,o=.35,bay=L,m=B,sp=.36); rbox(k,f,0,L,ZC+5.2,ZC+6.0,-.4,-.2,B)
+        [rbox(k,f,x-.09,x+.09,ZC+5.0,ZC+5.2,.7,1.0,B) for x in np.arange(.2,L,.55)]; balus(k,f,ZC+5.5,1.15,o=.35,bay=L,m=B,sp=.36)
         cp=[f(0,G+4.25,0),f(L,G+4.25,0),f(L*1.24,G+4.0,2.9),f(-L*.24,G+4.0,2.9)]; k.add(cp,[(0,1,2,3)],"st_clear"); g=Fr(cp[3][:2],cp[2][:2]); rbox(k,g,0,g.L,G+3.75,G+4.35,-.06,.06,"black_metal"); rbox(k,g,0,g.L,G+4.35,G+4.55,-.02,.02,"black_metal"); [k.beam(f(x*L,G+4.2,0),g(x*g.L,G+4.02,0),.04,"black_metal",4) for x in(0,.5,1)]; k.beam(f(0,G+7.2,.05),g(0,G+4.3,0),.02,"black_metal",4); lathe(k,*g(g.L/2,0,.1)[:2],G+4.5,[(.04,0),(.04,.45),(.13,.5),(.17,.8),(.04,.95)],8,"sh_cream")
     f=Fr(c+r*np.array([math.cos(math.radians(-49.5)-.38),math.sin(math.radians(-49.5)-.38)]),c+r*np.array([math.cos(math.radians(-49.5)+.38),math.sin(math.radians(-49.5)+.38)])); g=glyphs("NEW THEATRE",.0); b=g.bounds; s=8.8/(b[2]-b[0])   # letters bent round the drum
     ph=lambda v:math.radians(-49.5)+(v[:,0]-(b[0]+b[2])/2)*s/(r+.3)

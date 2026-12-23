@@ -326,8 +326,12 @@ OWN={ # name: (rgb, roughness, metallic, kind)
  "bridge_steel":((78,88,86),.55,.2,None),"retaining":((112,104,95),.92,0,"rubble"),"embank":((84,96,56),.95,0,"ground"),"platform_edge":((214,212,204),.7,0,None),
  "galv":((150,154,156),.45,.7,None),"deck_wood":((128,112,92),.85,0,"boards")}
 def rmat(n):
-    if n in OWN: c,r,m,k=OWN[n]; return mat(n,c,r,m,kind=k)
-    return mat(n)
+    if n in OWN: c,r,m,k=OWN[n]; M=mat(n,c,r,m,kind=k)
+    else: M=mat(n)
+    if n.startswith("mark_") and not M.get("no_shadow"):                        # paint sits a few cm above the tarmac mesh, so it must not cast a shadow
+        t=M.node_tree; o=next(q for q in t.nodes if q.type=="OUTPUT_MATERIAL"); s=o.inputs["Surface"].links[0].from_socket; x=t.nodes.new("ShaderNodeMixShader"); l=t.nodes.new("ShaderNodeLightPath"); c=t.nodes.new("ShaderNodeBsdfTransparent")
+        t.links.new(l.outputs["Is Shadow Ray"],x.inputs[0]); t.links.new(s,x.inputs[1]); t.links.new(c.outputs[0],x.inputs[2]); t.links.new(x.outputs[0],o.inputs["Surface"]); M["no_shadow"]=1
+    return M
 
 def _box(): return sbox(*bounds_xy())
 @functools.lru_cache(None)
