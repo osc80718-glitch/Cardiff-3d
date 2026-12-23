@@ -313,7 +313,7 @@ SPEC={
  "b19ae":D("st_sand",B,[(4.0,"S"),(3.6,"R"),(3.4,"R")],bay=4.0,pil="all",cor=.5,par=None,roof="mans",dor=(6,1.8,"seg"),units=4,shop=["sh_wood"],shaft="st_terra",bands="st_terra"), "3b6ae":D("st_sand",B,[(4.0,["R","o","o","R"]),(3.7,["T","o","o","T"]),(3.5,"R")],n=4,pil="all",cor=.5,gab=[(.5,.44,4.0,"dutch",(1.6,2.0,"round"))],par=None,roof="mans",dor=(2,1.8,"seg"),shop=["sh_wood"],shaft="st_terra",arc="MORGAN ARCADE"),
  "22031":D("st_sand",B,[(4.0,"S"),(3.6,"R"),(3.4,"R")],bay=4.0,pil="all",cor=.5,par=None,roof="mans",dor=(5,1.8,"seg"),shop=["sh_wood"],shaft="st_terra",bands="st_terra"), "549d1":D("st_sand",B,[(4.0,"S"),(3.6,"R"),(3.4,"R")],bay=4.0,pil="all",cor=.5,par=None,roof="mans",dor=(5,1.8,"seg"),shop=["sh_wood"],shaft="st_terra"),
  "f3303":D("st_yel",B,[(3.9,"t^"),(3.5,"S~")],bay=3.5,pil="all",cor=.45,roof="mans",dor=(4,1.6,"seg")), "82706":D("st_yel",B,[(3.7,"o"),(3.4,"o")],n=4,par=None,cor=.35,bands="st_red",roof="gable"), "dc9a4":dict(mod="clad",w="st_buff",d="st_panel",nf=3,at=(.2,.5,.8),shop=["sh_black"],names=["HOWELLS"]), "c45e7":dict(mod="clad",w="st_buff",d="st_panel",nf=3,at=(.5,),shop=["sh_black"],names=["HOWELLS"]),
- "7e9f6":D("st_cream","st_white",[(3.7,"o"),(3.4,["P","T","P"])],n=7,cor=.4,par="bal",gab=[(.5,.2,3.0,"tri")],arc="WYNDHAM ARCADE",shop=["sh_green"]), "17bad":D("st_white","st_white",[(3.2,"s"),(2.8,"s")],n=2,names=["KING'S CROSS"]), "a1727":D("st_white","st_white",[(3.2,"s"),(2.8,"s")],bay=2.8,names=["KING'S CROSS"],units=1),
+ "30e01":D("st_cream","st_white",[(3.7,"o"),(3.4,["P","T","P"])],n=7,cor=.4,par="bal",gab=[(.5,.2,3.0,"tri")],arc="WYNDHAM ARCADE",shop=["sh_green"]), "17bad":D("st_white","st_white",[(3.2,"s"),(2.8,"s")],n=2,names=["KING'S CROSS"]), "a1727":D("st_white","st_white",[(3.2,"s"),(2.8,"s")],bay=2.8,names=["KING'S CROSS"],units=1),
  "5a83d":D("st_white","st_white",[(3.4,"s"),(3.0,"s")],bay=2.9,par=None,names=["OWAIN GLYNDWR"],shop=["sh_black"],roof="hip"), "f2c08":D("st_white","st_white",[(3.4,"P"),(3.1,"s")],bay=3.0,roof="hip"),
 }
 V=[ # fronts typical of the older streets
@@ -385,6 +385,8 @@ def plots():
                 if f.d@g.d>.985 and abs((f.p-g.p)@g.n)<1.6 and abs((f.q-g.p)@g.n)<1.6 and (abs((f.p-g.q)@g.d)<2.5 or abs((g.p-f.q)@g.d)<2.5): a=(f.p if (f.p-g.p)@g.d<0 else g.p); b=(f.q if (f.q-g.q)@g.d>0 else g.q); G[j]=(Fr(a,b),s2); break
             else: G.append((f,s))
         if G: out.append((i,q,G,O))
+    for i,p in A:                                                               # the Mill Lane end of Wyndham Arcade
+        if i[:5]=="30e01": q=shapely.geometry.polygon.orient(p.simplify(.35),1.0); f=max(edges([c[:2] for c in q.exterior.coords][:-1]),key=lambda e:e.L*(e.n[0]>.6)); out=[o for o in out if o[0]!=i]+[(i,p,[(f,"Mill Lane")],[])]
     return out
 
 # ---------------------------------------------------------------- building it
@@ -500,6 +502,7 @@ def arcade(k,name,line,seed):
     """a Victorian arcade open from street to street: tiled floor, little shopfronts, upper windows, iron ribs and a glazed roof"""
     cor=line.buffer(1.75); cs=[line] if line.geom_type=="LineString" else list(line.geoms); H1=3.5; H2=7.0
     B=shapely.union_all([P for _,P,_,_ in plots()]).union(shapely.union_all([geom_xy(b["geometry"]) for b in table("building") if geom_xy(b["geometry"]).intersects(cor)]))
+    full=B.buffer(.05); fz=shapely.union_all([LineString([f(0,0)[:2],f(f.L,0)[:2]]).buffer(3.4,cap_style="flat") for _,_,F,_ in plots() for f,_ in F]); fits=lambda f,a,b:(lambda q:full.buffer(.1).contains(q) and q.intersection(fz).area<.3)(Polygon([f(a,0,0)[:2],f(b,0,0)[:2],f(b,0,-2.4)[:2],f(a,0,-2.4)[:2]]))
     B=B.buffer(2.3,join_style="mitre").buffer(-2.8,join_style="mitre"); L_=[]
     for l in cs:
         l=shapely.line_merge(l.intersection(B)) if l.intersection(B).geom_type!="LineString" else l.intersection(B)
@@ -514,7 +517,10 @@ def arcade(k,name,line,seed):
                 if f.L<2: continue
                 z0=z(*f(f.L/2,0)[:2]); n=max(1,int(round(f.L/3.8))); w=f.L/n
                 for i in range(n):
-                    e=(seed,a_,s_,j,i); shop(k,f,w*i,w*(i+1),z0,H1,e,("sh_green","sh_wood","sh_black","sh_cream")[int(R_(seed)*3.99)] if R_(e)<.7 else None,None,"old",False); ar=("round","seg",None)[int(R_(seed,"w")*2.99)]; O=[(w*(i+t),z0+H1+.8,min(1.15,w*.32),1.9,ar) for t in(.27,.73)]; wall(k,f,z0+H1,z0+H2,O,"st_cream",w*i,w*(i+1)); [sash(k,f,x,"st_white","st_cream",True,2,2,rev=.12) for x in O]; rbox(k,f,w*i-.12,w*i+.12,z0+H1,z0+H2,0,.12,"st_white")
+                    e=(seed,a_,s_,j,i)
+                    if not fits(f,w*i,w*(i+1)): rbox(k,f,w*i,w*(i+1),z0-.1,z0+H1,-.06,.0,"sh_wood"); [rbox(k,f,w*i+w*(t+.12)/3,w*i+w*(t+.88)/3,z0+.3+1.7*u,z0+1.8+1.45*u,0,.04,"sh_wood") for t in range(3) for u in(0,1)]      # panelling where a shop would poke through the street front
+                    else: shop(k,f,w*i,w*(i+1),z0,H1,e,("sh_green","sh_wood","sh_black","sh_cream")[int(R_(seed)*3.99)] if R_(e)<.7 else None,None,"old",False)
+                    ar=("round","seg",None)[int(R_(seed,"w")*2.99)]; O=[(w*(i+t),z0+H1+.8,min(1.15,w*.32),1.9,ar) for t in(.27,.73)]; wall(k,f,z0+H1,z0+H2,O,"st_cream",w*i,w*(i+1)); [sash(k,f,x,"st_white","st_cream",True,2,2,rev=.12) for x in O]; rbox(k,f,w*i-.12,w*i+.12,z0+H1,z0+H2,0,.12,"st_white")
                 rbox(k,f,0,f.L,z0+H2-.25,z0+H2,0,.26,"st_white"); rbox(k,f,0,f.L,z0+H1,z0+H1+.18,0,.3,"st_white")
         for u,v in zip(c,c[1:]):
             g=Fr(u,v); z0=z(*(u+v)/2)+H2; n=max(1,int(g.L/2.4)); hw=1.72; r=1.35
@@ -537,6 +543,25 @@ def paving(col):
             c=np.array(shapely.get_coordinates(r.segmentize(4)))[:,:2]; z=np.array([float(ground_z(*q)) for q in c]); n=len(c); k.add(np.vstack([np.column_stack([c,z+.45]),np.column_stack([c,z+.05])]),[(i,i+1,i+1+n,i+n) for i in range(n-1)],"st_grit")
     k.finish(col)
 
+INNER=("e859f","f3082","402b6","902de","4b825")                                 # blocks behind the street fronts that the arcades run through
+@functools.lru_cache(None)
+def inner_ids(): S=streets_(); L=shapely.union_all([S[n] for n in ARC if n in S]); return [(b["id"],shapely.union_all(polys(geom_xy(b["geometry"])))) for b in table("building") if b["id"][:5] in INNER and geom_xy(b["geometry"]).intersects(L)]
+def inner(k):
+    """those blocks, three storeys with yard windows, cut open along the arcade so daylight reaches its glass roof"""
+    cor=corridor(); U=shapely.union_all([p for _,p in inner_ids()]).difference(shapely.union_all([P for _,P,_,_ in plots()]).buffer(.05)).difference(cor); T_=[geom_xy(b["geometry"]) for b in table("building")]; tr=shapely.STRtree(T_); own=U.union(cor).buffer(.3)
+    for j,q in enumerate(polys(U)):
+        if q.area<4: continue
+        q=q.simplify(.15); g=float(ground_z(q.centroid.x,q.centroid.y)); top=g+9.2; k.flat(q,top-.4,"roof_flat"); m=("st_red","st_buff","st_yel")[int(R_("inner",j)*2.99)]
+        if q.area>400: BY.plant(k,q.buffer(-2),top-.4,31+j,5)
+        for r in[q.exterior,*q.interiors]:
+            c=[p[:2] for p in r.coords][:-1]
+            for f in edges(c if r.is_ccw==(r is q.exterior) else c[::-1]):
+                if f.L<.1: continue
+                o=Point(f(f.L/2,0,.6)[:2])
+                if cor.buffer(.15).contains(Point(f(f.L/2,0,.1)[:2])): k.add([f(0,g+7.0),f(f.L,g+7.0),f(f.L,top),f(0,top)],[(0,1,2,3)],"st_white")
+                elif f.L>4 and not any(T_[n].contains(o) for n in tr.query(o)): rearwall(k,f,g,top,m,("inner",j,round(f.L)))
+                else: k.add([f(0,g-1.5),f(f.L,g-1.5),f(f.L,top),f(0,top)],[(0,1,2,3)],m)
+
 def build(col):
     mats(); only=os.environ.get("ST_ONLY"); cor=corridor(); ks={}
     for i,P,F,O in plots():
@@ -546,11 +571,12 @@ def build(col):
         k=K("arcades"); S=streets_()
         for n in ARC:
             if n in S: arcade(k,n,S[n],n)
+        inner(k)
         k.finish(col)
     for k in ks.values(): k.finish(col)
     if not only: paving(col)
 
 if __name__=="__main__":                                                      # writes the list of plots this file replaces
-    I=sorted(p[0] for p in plots()); json.dump({"exclude_ids":I},open(os.path.splitext(os.path.abspath(__file__))[0]+".json","w"),indent=0); print(len(I),"plots")
+    I=sorted([p[0] for p in plots()]+[i for i,_ in inner_ids()]); json.dump({"exclude_ids":I},open(os.path.splitext(os.path.abspath(__file__))[0]+".json","w"),indent=0); print(len(I),"plots")
     for i,P,F,O in plots(): print(i[:5],[(round(f.L,1),s) for f,s in F],"SPEC" if i[:5] in SPEC else "")
     print("unused",[s for s in SPEC if s not in {i[:5] for i in I}])
