@@ -100,7 +100,7 @@ def build(col):
             if k: pl.box(mb,0,L,ZF[k-1]-.02,ZF[k-1]+.02,0,.012,"hotel_grey")
     # ================= core: block behind the rooms, roof slab
     body=poly([(-3.1,-11.2),(-.1,-23.0),(.6,-22.9),(50.3,-9.6),(51.1,-8.1),(49.3,-.3),(51.0,7.5),(50.1,9.1),(.8,22.6),(-.2,22.8),(-3.1,11.0),(-.3,10.4),(1.0,9.1),(2.5,6.8),(3.5,4.0),(3.9,1.6),(3.9,-1.9),(3.5,-4.4),(2.9,-6.3),(1.4,-8.9),(-.8,-10.8)])
-    mb.flat(body,ZR+.05,"roof_flat")
+    mb.flat(body,ZR+.09,"roof_flat")
     mb.walls(body,ZR-.3,ZR+.62,wh); inn=body.buffer(-.28,join_style=2)
     for p in polys(body-inn): mb.flat(p,ZR+.62,wh)
     for p in polys(inn): mb.walls(Polygon(p.exterior.coords[::-1]),ZR+.05,ZR+.62,wh); a=np.asarray(p.exterior.coords); mb.add([(x,y,ZR+.05) for x,y in a]+[(x,y,ZR+.62) for x,y in a],[(i+1,i,i+len(a),i+1+len(a)) for i in range(len(a)-1)],wh)

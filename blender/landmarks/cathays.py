@@ -675,11 +675,164 @@ def museum(col):
         if p.area<200: k.prism(p.simplify(.3),float(k.gz(p.centroid.x,p.centroid.y))-1,4.2,ST,"lead")
     [x.finish(col) for x in(k,q,r,st)]
 
+# =====================================================================  the rest of the civic centre (world-axis frames: K at (0,0), heights above G)
+def ringof(id8,tol=.6,drop=()):
+    """simplified CCW outline of a footprint, without the listed vertices"""
+    b=next(b for b in table("building") if b["id"].startswith(id8)); g=geom_xy(b["geometry"]); p=max(polys(g.simplify(tol)),key=lambda q:q.area)
+    a=[c[:2] for c in shapely.geometry.polygon.orient(p,1.0).exterior.coords][:-1]; a=[c for c in a if not any(math.hypot(c[0]-x,c[1]-y)<.9 for x,y in drop)]
+    return a,base_z(g),[Polygon(r) for r in p.interiors]
+def on_front(f,n,cosmin=.9): return float(f.n[0]*n[0]+f.n[1]*n[1])>cosmin
+def classic(k,ring,rows,eave,base=0.0,front=None,bay=4.3,ent=1.6,proj=.85,par=1.15,m=ST,pil=False,skip=(),mod=True,roof=("slate",.62,3.2)):
+    """a masonry block: rusticated base, storeys of recessed windows [(sill,w,h,arch,hood)], cornice, parapet, hipped roof.
+    The front (normal close to `front`) gets full mouldings and balusters, the other sides plainer ones."""
+    for i,f in enumerate(edges(ring)):
+        rich=front is None or on_front(f,front); n=int(round(f.L/bay)) if f.L>2.6 else 0; w=f.L/max(n,1); ops=[]
+        if n and i not in skip:
+            for j,(z,ww,h,arch,hd) in enumerate(rows):
+                ww=min(ww,w-1.1)
+                if ww<.6: continue
+                for b in range(n):
+                    o=(w*(b+.5),z,ww,h,arch); ops.append(o); glaze(k,f,o,.32,2 if ww<1.7 else 3,4 if h>2.4 else 3,bar=.05)
+                    if rich: surround(k,f,o,.22,.12,m,key=arch is not None or j==1)
+                    else: rbox(k,f,o[0]-ww/2-.15,o[0]+ww/2+.15,z-.18,z,0,.14,m); rbox(k,f,o[0]-ww/2-.2,o[0]+ww/2+.2,z+h,z+h+.24,0,.06,m)
+                    if hd and rich: hood(k,f,o[0],z+h+.34,ww+1.1,m,"tri" if b%2 else "seg" if hd=="alt" else "tri",.36)
+        wall(k,f,-1.6,eave,ops,m)
+        if base>0: courses(k,f,-1.5 if rich else 0,base-.25,ops,m,h=.5,g=.26)
+        else: rbox(k,f,0,f.L,-1.5,.7,0,.14,m)
+        if pil and rich and n:
+            for b in range(n+1):
+                a=min(max(w*b,.42),f.L-.42); rbox(k,f,a-.4,a+.4,base,eave-.5,0,.2,m); rbox(k,f,a-.5,a+.5,eave-.5,eave,0,.3,m); rbox(k,f,a-.48,a+.48,base,base+.4,0,.28,m)
+    if base>0: string(k,ring,base-.25,.34,.2,m)
+    entab(k,ring,eave,ent,proj,m,mod=mod,sp=.8,arch=ent>1.3); top=eave+ent
+    for f in edges(ring):
+        if f.L<1.2: continue
+        if front is None or on_front(f,front): balus(k,f,top,par,bay=bay,m=m,sp=.42)
+        else: rbox(k,f,0,f.L,top,top+par*.72,-.5,-.14,m); rbox(k,f,0,f.L,top+par*.72,top+par*.86,-.58,-.06,m)
+    P=Polygon(ring); k.flat(P.buffer(-.2),top+.02,"lead")
+    if roof: sloped(k,P.buffer(-1.5,join_style=2),top+.03,roof[1],1.4,roof[2],roof[0],"lead")
+    return top
+def stairs(k,f,a0,a1,o0,zt,m="granite",r=.155,t=.36,cheek=1.1):
+    """flight of steps running out from o0 down to the real ground, between cheek walls"""
+    c=f((a0+a1)/2,0,o0+3); zg=float(k.gz(c[0],c[1])); n=max(2,int(round((zt-zg)/r))); r=(zt-zg)/n
+    for i in range(n): z=zt-r*(i+1)+.0; rbox(k,f,a0,a1,-1.8,z+.002,o0+t*i,o0+t*(i+1),m)
+    if cheek:
+        for s in(a0-cheek,a1): rbox(k,f,s,s+cheek,-1.8,zt+.05,o0-.1,o0+t*n+.3,ST); rbox(k,f,s-.1,s+cheek+.1,zt+.05,zt+.3,o0-.1,o0+t*n+.42,ST)
+    return o0+t*n
+def portico(k,f,c,w,xs,z0,h,d,order,dep,ent=1.6,ped=0.0,square=False,flute=False,base_o=.9):
+    """free-standing order dep metres in front of wall f, centred at c: podium, columns, entablature, optional pediment"""
+    a0,a1=c-w/2,c+w/2; rbox(k,f,a0,a1,-1.8,z0,0,dep+base_o,ST); T=None if square else t_column(h,d,order,ST,22,flute)
+    for x in xs:
+        q=f(c+x,0,dep)
+        if square: k.bx(q[0],q[1],z0,d*1.12,d*1.12,.35,ST,f.r); k.bx(q[0],q[1],z0+.35,d,d,h-.75,ST,f.r); k.bx(q[0],q[1],z0+h-.4,d*1.15,d*1.15,.4,ST,f.r)
+        else: k.stamp(T,q[0],q[1],z0,f.r)
+    R=[f(a0,0,-.05)[:2],f(a0,0,dep+d*.55)[:2],f(a1,0,dep+d*.55)[:2],f(a1,0,-.05)[:2]]; z=z0+h; entab(k,R,z,ent,.8,closed=False,sp=.7); rbox(k,f,a0+.05,a1-.05,z,z+ent-.05,0,dep+d*.5,ST)
+    k.flat(Polygon(R).buffer(-.1),z+ent,"lead")
+    if ped:
+        o=dep+d*.55; T_=Polygon([(a0-.75,z+ent),(a1+.75,z+ent),(c,z+ent+ped)]); I=T_.buffer(-.42,join_style=2); rel(k,f,T_.difference(I),-.4,o+.7,ST); rel(k,f,I,-.4,o+.1,ST)
+        k.add([f(a0-.8,z+ent,o+.75),f(c,z+ent+ped+.06,o+.75),f(c,z+ent+ped+.06,-3),f(a0-.8,z+ent,-3)],[(0,1,2,3)],"lead"); k.add([f(a1+.8,z+ent,o+.75),f(c,z+ent+ped+.06,o+.75),f(c,z+ent+ped+.06,-3),f(a1+.8,z+ent,-3)],[(3,2,1,0)],"lead")
+    return z+ent
+def cupola(k,x,y,z,s,h,yaw,m=ST,cap="lead",louvre=True):
+    """square belfry stage with corner columns and arched openings, round drum, ribbed dome, finial; about h tall"""
+    c,si=math.cos(yaw),math.sin(yaw); R=lambda q:[(x+a*c-b*si,y+a*si+b*c) for a,b in((-q,-q),(q,-q),(q,q),(-q,q))]; r=s/2; h1=h*.40; T=t_column(round(h1*.8,2),round(s*.11,2),"ionic",m,12)
+    k.prism(Polygon(R(r+.25)),z-1.2,z+h1*.12,m)
+    for f in edges(R(r*.80)):
+        o=(f.L/2,z+h1*.2,f.L*.44,h1*.66,"round"); wall(k,f,z,z+h1,[o],m); glaze(k,f,o,.3,1,9,"wood_dark","wood_dark",m,.12); surround(k,f,o,.16,.1,m)
+    for px,py in R(r*.92): k.stamp(T,px,py,z+h1*.12,yaw)
+    entab(k,R(r),z+h1*.92,h1*.2,.5,m,sp=.45,arch=False); k.flat(Polygon(R(r)),z+h1*1.1,cap)
+    for px,py in R(r*.86): urn_(k,px,py,z+h1*1.12,h1*.34,m)
+    z2=z+h1*1.12; rd=r*.74; lathe(k,x,y,z2,[(rd*1.1,0),(rd*1.1,h*.03),(rd,h*.04),(rd,h*.15),(rd*1.14,h*.16),(rd*1.14,h*.185)],24,m)
+    for i in range(8): a=yaw+pi/8+i*pi/4; k.bx(x+rd*math.cos(a),y+rd*math.sin(a),z2+h*.05,rd*.34,.14,h*.09,"window",a+pi/2)
+    z3=z2+h*.185; D=[(rd*1.05*math.cos(a),h*.21*math.sin(a)) for a in np.linspace(0,1.36,10)]; lathe(k,x,y,z3,D,24,cap,merge=True)
+    for i in range(12): a=2*pi*i/12; tube(k,[(x+(e+.02)*math.cos(a),y+(e+.02)*math.sin(a),z3+q) for e,q in D],.045,cap,4)
+    e=D[-1][0]; z4=z3+D[-1][1]; lathe(k,x,y,z4-.05,[(e*1.15,0),(e*1.15,h*.02),(e*.8,h*.025),(e*.8,h*.09),(e*1.1,h*.1),(e*.7,h*.125),(.05,h*.17),(.03,h*.25)],14,cap)
+def crown_court(col):
+    """Law Courts, 1901-04: two storeys, columned centre between two cupola towers (EST: heights)"""
+    arms=((-119.9,854.9),(-121.3,856.8),(-124.3,852.1),(-125.8,854.0),(-138.5,870.1),(-133.6,873.4),(-134.8,874.9),(-139.4,871.6)); R,G,_=ringof("50005139",.6,arms); n=(.785,.62); k=K("lawcourts",(0,0),0,G); r=K("lawcourts_roof",(0,0),0,G)
+    top=classic(k,R,[(1.0,1.5,2.5,None,None),(5.9,1.9,4.2,"round",None)],12.6,4.9,n,4.6,1.8,1.0,1.3,pil=True)
+    f=Fr((-119.8,846.3),(-143.5,876.9)); c=f.L/2; zt=portico(k,f,c,21.5,[s*x for x in(2.6,4.4,8.0,9.8) for s in(-1,1)],4.9,7.7,1.05,"ionic",2.4,1.8); stairs(k,f,c-8.6,c+8.6,3.3,4.9)
+    rbox(k,f,c-8.5,c+8.5,zt,zt+2.2,.4,2.7,ST); rbox(k,f,c-8.9,c+8.9,zt+2.2,zt+2.55,.1,3.0,ST)
+    for i in(-1,0,1): o=(c+i*5.6,4.95,2.3,5.2,"round"); glaze(k,f,o,.05,2,3,"door_bronze" if i==0 else "window","bronze"); surround(k,f,o,.4,.3)
+    q=f(c,0,1.6); group(k,q[0],q[1],zt+2.55,1.5,f.r,centre="robed",seed=5)
+    for s in(-1,1): q=f(c+s*(f.L/2-3.6),0,-3.6); cupola(k,q[0],q[1],top+.4,6.4,17.5,f.r); q=f(c+s*12.0,0,4.4); k.bx(q[0],q[1],-1.5,2.6,2.6,4.2,ST,f.r); group(k,q[0],q[1],2.7,.95,f.r,seed=9+s)
+    for x in range(3): q=f(c+(x-1)*18,0,-22); r.bx(q[0],q[1],top,13,8,3.4,ST,f.r); r.hip(q[0],q[1],top+3.4,13,8,2.6,"rooflight",f.r,.3)
+    k.finish(col); r.finish(col)
+def glamorgan(col):
+    """Glamorgan County Hall, 1912: giant Corinthian colonnade, sculpture groups of Mining and Navigation"""
+    R,G,holes=ringof("db112f9a",.9); n=(.79,.61); k=K("glamorgan_building",(0,0),0,G)
+    top=classic(k,R,[(.9,1.4,2.1,None,None),(4.7,1.6,3.3,None,"tri"),(9.0,1.4,1.7,None,None)],12.2,4.1,n,4.3,1.8,1.05,1.3)
+    f=Fr((-222.3,980.7),(-246.7,1016.3)); c=f.L/2; portico(k,f,c,27.5,[-12.6,-9.0,-5.4,-1.8,1.8,5.4,9.0,12.6],4.1,8.1,1.05,"corinthian",1.5,1.8,flute=True); o=stairs(k,f,c-4.6,c+4.6,2.4,4.1)
+    rbox(k,f,c-13.4,c+13.4,14.0,16.6,-1.2,1.3,ST); rbox(k,f,c-13.8,c+13.8,16.6,17.0,-1.4,1.7,ST)
+    a=(c,4.15,2.5,4.6,"round"); glaze(k,f,a,.05,2,3,"door_bronze","bronze"); surround(k,f,a,.45,.35)
+    for i,s in enumerate((-1,1)): q=f(c+s*9.4,0,5.6); k.bx(q[0],q[1],-1.6,5.4,3.6,3.7,ST,f.r); k.bx(q[0],q[1],2.1,5.8,4.0,.35,ST,f.r); group(k,q[0],q[1],2.45,1.75,f.r,centre=("raise","seated")[i],seed=21+i)
+    k.finish(col)
+def main_building(col):
+    """University Main Building, W.D. Caroe 1905-09 and later wings: three storeys round an open court (EST: heights, detail)"""
+    R,G,_=ringof("836abcb9",1.3); n=(-.8,-.6); k=K("university_main",(0,0),0,G); r=K("university_main_roof",(0,0),0,G)
+    top=classic(k,R,[(1.1,1.7,2.4,None,None),(5.2,1.9,3.2,None,"alt"),(9.7,1.6,2.0,None,None)],13.0,4.4,n,4.7,1.5,.9,1.15,mod=False,roof=("slate",.85,4.6))
+    f=Fr((-154.6,1224.5),(-61.8,1099.7)); c=f.L/2; zt=portico(k,f,c,17.0,[-7.4,-5.7,-2.6,2.6,5.7,7.4],4.4,8.6,.95,"ionic",1.5,1.5,ped=3.4); stairs(k,f,c-3.4,c+3.4,2.4,1.2); rbox(k,f,c-3.4,c+3.4,1.15,1.2,0,2.4,"granite")
+    o=(c,1.2,3.0,3.0,"round"); rel(k,f,Polygon(opoly(*o)),2.38,2.44,"door_bronze"); surround(k,f,o,.45,.2,base=2.4,sill=False)
+    for s in(-1,1): q=f(c+s*15.5,0,-6.0); cupola(r,q[0],q[1],top+3.2,4.2,12.5,f.r,cap="copper_green"); q=f(c+s*(f.L/2-9),0,-6.0); cupola(r,q[0],q[1],top+3.4,3.0,8.5,f.r,cap="copper_green")
+    for a in np.arange(9,f.L-6,9.4):       # stacks and dormers along the front range
+        if abs(a-c)<19: continue
+        q=f(a,0,-3.4); r.bx(q[0],q[1],top+.2,1.9,2.2,2.3,ST,f.r); r.gable(q[0],q[1],top+2.5,2.4,1.9,1.1,"slate",f.r+pi/2,ST,.15); w=Fr(f(a-.95,0,-2.28)[:2],f(a+.95,0,-2.28)[:2]); rel(r,w,sbox(.35,top+.8,1.55,top+2.3),-.02,.02,"window")
+        q=f(a+4.7,0,-8.6); r.bx(q[0],q[1],top+2,2.6,1.1,5.6,ST,f.r); r.bx(q[0],q[1],top+7.6,2.9,1.4,.3,ST,f.r); [r.frustum(q[0]+t*f.d[0],q[1]+t*f.d[1],top+7.9,top+8.8,.17,.13,"terracotta",8) for t in(-.8,0,.8)]
+    k.finish(col); r.finish(col)
+def bute_building(col):
+    """Bute Building (Technical College), 1916: Doric centre with a dragon on the attic"""
+    R,G,_=ringof("0bdd96af",1.0); n=(.79,.61); k=K("bute_building",(0,0),0,G)
+    top=classic(k,R,[(.9,1.6,2.1,None,None),(4.6,1.7,3.0,None,None),(8.8,1.5,1.9,None,None)],12.0,4.0,n,4.4,1.6,.9,1.1,mod=False,roof=("slate",.5,2.4))
+    f=Fr((-286.4,1068.0),(-301.4,1088.1)); c=f.L/2; portico(k,f,c,20.5,[-9.2,-5.6,-1.95,1.95,5.6,9.2],4.0,8.0,1.15,"doric",1.8,1.6); stairs(k,f,c-5.0,c+5.0,2.8,4.0); rbox(k,f,c-8,c+8,13.6,15.4,-.6,2.0,ST); rbox(k,f,c-8.3,c+8.3,15.4,15.75,-.8,2.3,ST)
+    q=f(c,0,.7); dragon(k,q[0],q[1],15.75,3.6,f.r,ST); o=(c,4.05,2.4,4.4,None); glaze(k,f,o,.05,2,3,"door_bronze","bronze"); surround(k,f,o,.4,.3); k.finish(col)
+def temple_peace(col):
+    """Temple of Peace and Health, Percy Thomas 1938: stripped classical, tall square piers, red-tiled roofs"""
+    R,G,_=ringof("70d3ced2",.8); n=(.79,.61); k=K("temple_of_peace",(0,0),0,G)
+    top=classic(k,R,[(1.3,1.3,2.1,None,None),(4.9,1.3,2.5,None,None)],8.6,0,n,4.0,.8,.5,.7,mod=False,roof=("tile_red",.42,2.6))
+    f=Fr((-350.9,1148.9),(-363.3,1165.3)); c=f.L/2; q=f(c,0,-7); H=11.4; k.bx(q[0],q[1],0,17.4,15,H+.9,ST,f.r); k.bx(q[0],q[1],H+.9,18.2,15.8,.4,ST,f.r); k.hip(q[0],q[1],H+1.3,17.4,15,2.4,"tile_red",f.r)
+    portico(k,f,c,17.4,[-7.4,-2.6,2.6,7.4],1.6,H-1.9,1.5,"doric",2.6,1.2,square=True); stairs(k,f,c-7.6,c+7.6,4.3,1.6,cheek=0)
+    for i in(-1,0,1): o=(c+i*5.0,1.65,2.0,6.0,None); w=Fr(f(0,0,.52)[:2],f(f.L,0,.52)[:2]); rel(k,w,Polygon(opoly(*o)),0,.05,"door_bronze" if i==0 else "window"); surround(k,w,o,.3,.16,key=False,sill=False)
+    k.finish(col)
+def registry(col):
+    R,G,_=ringof("aa2c7a29",.7); k=K("university_registry",(0,0),0,G); top=classic(k,R,[(1.0,1.4,2.3,None,None),(5.2,1.5,2.9,None,"alt")],9.4,4.3,None,3.9,1.4,.8,1.1); c=Polygon(R).centroid; cupola(k,c.x,c.y,top+2.2,2.6,7.5,math.radians(37)); k.finish(col)
+def memorial(col):
+    """Welsh National War Memorial, Ninian Comper 1928: circular colonnade with three porticoes round a court, bronze servicemen, winged Victory"""
+    x,y=-169.0,1066.0; G=ground_z(x,y); k=K("war_memorial",(0,0),0,G); fl=1.05; H=5.6; T=t_column(H,.62,"corinthian",ST,16); a0=math.radians(37+90)
+    for i in range(7): lathe(k,x,y,-.8,[(14.6-.36*i,0),(14.6-.36*i,.8+fl*(i+1)/7)],60,"granite",smooth=False)
+    ring=lambda r0,r1:Polygon(circ(x,y,r1,72)).difference(Polygon(circ(x,y,r0,72))); por=[a0+i*2*pi/3 for i in range(3)]
+    for r_,n in((11.0,36),(8.6,30)):
+        for i in range(n):
+            a=a0+2*pi*(i+.5)/n
+            if min(abs(math.remainder(a-p,2*pi)) for p in por)<.17 : continue
+            k.stamp(T,x+r_*math.cos(a),y+r_*math.sin(a),fl,a)
+    z=fl+H; A=ring(8.15,11.45); k.prism(A,z,z+1.0,ST,bottom=True); entab(k,circ(x,y,11.45,72),z,1.35,.55,sp=.5); k.flat(ring(7.9,11.6),z+1.34,"lead"); inn=circ(x,y,8.15,72)[::-1]; entab(k,inn,z,1.35,.4,mod=False)
+    k.flat(Polygon(circ(x,y,12.2,72)),fl+.01,"paving")
+    for p in por:                                   # three projecting porticoes
+        d=np.array((math.cos(p),math.sin(p))); t=np.array((-d[1],d[0])); c=np.array((x,y)); W=2.5; q=[c+d*u+t*v for u,v in((10.8,-W),(14.0,-W),(14.0,W),(10.8,W))]; k.prism(Polygon(q),z,z+1.05,ST,bottom=True); entab(k,[tuple(e) for e in q],z,1.35,.55,closed=False,sp=.5); k.flat(Polygon(q),z+1.36,"lead")
+        k.prism(Polygon([c+d*u+t*v for u,v in((10.5,-W-.5),(14.5,-W-.5),(14.5,W+.5),(10.5,W+.5))]),-1,fl+.02,"granite")
+        for v in(-W+.4,-.95,.95,W-.4): e=c+d*13.55+t*v; k.stamp(T,e[0],e[1],fl,p)
+        f=Fr(c+d*14.5-t*(W+.5),c+d*14.5+t*(W+.5)); stairs(k,f,0,f.L,0,fl,cheek=0)
+    k.bx(x,y,fl,3.6,3.6,.5,"granite",a0); k.bx(x,y,fl+.5,2.6,2.6,.5,"granite",a0); k.bx(x,y,fl+1.0,1.7,1.7,4.6,ST,a0,.92,.92); k.bx(x,y,fl+5.6,2.1,2.1,.35,ST,a0); fig(k,x,y,fl+5.95,2.7,a0+pi/2,"raise","bronze")
+    for s in(-1,1): e=np.array((x,y))+s*.5*np.array((math.cos(a0),math.sin(a0))); tube(k,[(e[0],e[1],fl+7.9),(e[0]+s*.9*math.cos(a0),e[1]+s*.9*math.sin(a0),fl+8.9),(e[0]+s*1.0*math.cos(a0),e[1]+s*1.0*math.sin(a0),fl+7.4)],[.10,.2,.05],"bronze",6)
+    for p in por: e=(x+2.7*math.cos(p),y+2.7*math.sin(p)); k.bx(*e,fl,1.1,1.1,1.0,ST,p); fig(k,*e,fl+1.0,2.5,p+pi/2,"raise","bronze")
+    k.finish(col)
+def gardens(col):
+    """statues on pedestals, City Hall pool and jets, lamp standards"""
+    k=K("civic_statues",(0,0),0,0); up=pi/2
+    for sx,sy,face in((83,925,-.93),(69,877,-.93),(116,831,2.2),(-172,1115,-.93)):
+        z=float(ground_z(sx,sy)); yaw=face+up; k.bx(sx,sy,z-.6,3.4,3.4,.9,"granite",yaw); k.bx(sx,sy,z+.3,2.6,2.6,.3,"granite",yaw); k.bx(sx,sy,z+.6,1.6,1.6,2.5,"granite",yaw,.94,.94); k.bx(sx,sy,z+3.1,1.85,1.85,.25,"granite",yaw); fig(k,sx,sy,z+3.35,2.7,yaw,"robed","bronze")
+    x,y=-123,1050; z=float(ground_z(x,y)); k.bx(x,y,z-.5,5.2,1.6,.9,"granite",math.radians(127)); k.bx(x,y,z+.4,4.2,.7,2.0,"granite",math.radians(127))     # Falklands memorial
+    d=math.radians(37); u=np.array((math.cos(d),math.sin(d))); n=np.array((u[1],-u[0])); c=np.array((-53.,920.))+n*75; z=max(float(ground_z(*(c+u*t))) for t in(-22,0,22)); R=rect(c[0],c[1],46,9,d); In=rect(c[0],c[1],44.6,7.6,d)
+    k.prism(R.difference(In),z-1,z+.62,ST); k.flat(In,z+.42,"water_river"); k.prism(R.buffer(2.6,join_style=2).difference(R),z-.8,z+.12,"paving")
+    r=np.random.RandomState(3)
+    for t in(-15,0,15):
+        q=c+u*t; lathe(k,q[0],q[1],z+.4,[(1.1,0),(1.1,.25),(.35,.3),(.3,.9)],16,"bronze")
+        for j in range(26): a=r.uniform(0,2*pi); o=r.uniform(.05,.5); h=r.uniform(2.6,4.6); e=q+np.array((math.cos(a),math.sin(a)))*o; tube(k,[(q[0],q[1],z+1.2),((q[0]+e[0])/2,(q[1]+e[1])/2,z+.9+h),(e[0]+(e[0]-q[0])*1.3,e[1]+(e[1]-q[1])*1.3,z+.45)],[.05,.035,.02],"spray",4)
+    k.finish(col)
+
 def _mats():
-    mat("dial_ivory",(206,192,150),.45,0,kind="plain"); mat("dark_frame",(62,58,50),.5,.3,kind="plain"); mat("door_bronze",(74,58,40),.45,.6,kind="plain"); mat("granite",(168,165,160),.7,0,kind="slabs"); mat("lamp_glass",(214,210,196),.3,0,kind="plain"); mat("rooflight",(120,130,132),.25,.1,kind="glass")
+    mat("dial_ivory",(206,192,150),.45,0,kind="plain"); mat("dark_frame",(62,58,50),.5,.3,kind="plain"); mat("door_bronze",(74,58,40),.45,.6,kind="plain"); mat("granite",(168,165,160),.7,0,kind="slabs"); mat("lamp_glass",(214,210,196),.3,0,kind="plain"); mat("spray",(226,232,236),.3,0,kind="plain"); mat("rooflight",(120,130,132),.25,.1,kind="glass")
 
 # =====================================================================
-PARTS={"cityhall":city_hall,"museum":museum}
+PARTS={"cityhall":city_hall,"museum":museum,"court":crown_court,"glamorgan":glamorgan,"main":main_building,"bute":bute_building,"temple":temple_peace,"registry":registry,"memorial":memorial,"gardens":gardens}
 def build(col):
     _mats(); only=os.environ.get("CATHAYS_ONLY")
     for n,fn in PARTS.items():
