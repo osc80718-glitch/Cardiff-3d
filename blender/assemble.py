@@ -44,11 +44,24 @@ def lighting(scene):
     w = bpy.data.worlds.new("Cardiff sky"); scene.world = w
     if not w.use_nodes: w.use_nodes = True
     nt = w.node_tree; bg = next(n for n in nt.nodes if n.type == "BACKGROUND")
-    geo = nt.nodes.new("ShaderNodeTexCoord"); sep = nt.nodes.new("ShaderNodeSeparateXYZ"); ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.0; ramp.color_ramp.elements[0].color = (.78, .85, .93, 1)
-    ramp.color_ramp.elements[1].position = .55; ramp.color_ramp.elements[1].color = (.20, .40, .78, 1)
-    nt.links.new(geo.outputs["Generated"], sep.inputs[0]); nt.links.new(sep.outputs["Z"], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = .85
+    N, L = nt.nodes, nt.links; co = N.new("ShaderNodeTexCoord"); sep = N.new("ShaderNodeSeparateXYZ"); L.new(co.outputs["Generated"], sep.inputs[0])
+    def math_(op, a, b=None):
+        n = N.new("ShaderNodeMath"); n.operation = op
+        for i, v in enumerate((a, b)):
+            if v is None: continue
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L.new(v, n.inputs[i])
+        return n.outputs[0]
+    ramp = N.new("ShaderNodeValToRGB"); cr = ramp.color_ramp; cr.elements[0].position = 0; cr.elements[0].color = (.60, .72, .86, 1); cr.elements[1].position = .7; cr.elements[1].color = (.075, .19, .52, 1)
+    e = cr.elements.new(.10); e.color = (.40, .57, .83, 1); e = cr.elements.new(.30); e.color = (.19, .36, .71, 1); L.new(sep.outputs["Z"], ramp.inputs[0])
+    # fair-weather clouds on a flat ceiling: direction / (height + a little), thinning into haze at the horizon
+    h = math_("ADD", math_("MAXIMUM", sep.outputs["Z"], 0.0), .10); cx = N.new("ShaderNodeCombineXYZ"); L.new(math_("DIVIDE", sep.outputs["X"], h), cx.inputs[0]); L.new(math_("DIVIDE", sep.outputs["Y"], h), cx.inputs[1]); cx.inputs[2].default_value = 3.7
+    no = N.new("ShaderNodeTexNoise"); no.inputs["Scale"].default_value = .62; no.inputs["Detail"].default_value = 9; no.inputs["Roughness"].default_value = .56; no.inputs["Distortion"].default_value = .25; L.new(cx.outputs[0], no.inputs["Vector"])
+    cv = N.new("ShaderNodeMapRange"); cv.interpolation_type = "SMOOTHSTEP"; cv.inputs["From Min"].default_value = .50; cv.inputs["From Max"].default_value = .68; L.new(no.outputs[0], cv.inputs[0])
+    fade = N.new("ShaderNodeMapRange"); fade.inputs["From Min"].default_value = .0; fade.inputs["From Max"].default_value = .12; L.new(sep.outputs["Z"], fade.inputs[0]); amt = math_("MULTIPLY", math_("MULTIPLY", cv.outputs[0], fade.outputs[0]), .88)
+    sh = N.new("ShaderNodeValToRGB"); sh.color_ramp.elements[0].position = .52; sh.color_ramp.elements[0].color = (.95, .96, .98, 1); sh.color_ramp.elements[1].position = .80; sh.color_ramp.elements[1].color = (.60, .64, .71, 1); L.new(no.outputs[0], sh.inputs[0])
+    mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"; L.new(amt, mx.inputs[0]); q = [i for i in mx.inputs if i.type == "RGBA"]; L.new(ramp.outputs[0], q[0]); L.new(sh.outputs[0], q[1]); L.new([o for o in mx.outputs if o.type == "RGBA"][0], bg.inputs[0])
+    bg.inputs[1].default_value = .95
     l = bpy.data.lights.new("Sun", "SUN"); l.energy = 4.0; l.angle = .012; l.color = (1, .93, .82)
     o = bpy.data.objects.new("Sun", l); scene.collection.objects.link(o)
     d = Vector((math.sin(math.radians(215)) * .8, math.cos(math.radians(215)) * .8, .72))   # afternoon sun, south-west

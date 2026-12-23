@@ -234,3 +234,170 @@ def instancer(name,proto,xyz,scale,rot,col):
     L.new(gi.outputs[0],ip.inputs["Points"]); L.new(oi.outputs["Geometry"],ip.inputs["Instance"]); L.new(out[0],ip.inputs["Scale"]); L.new(out[1],e.inputs[0]); L.new(e.outputs[0],ip.inputs["Rotation"]); L.new(ip.outputs[0],go.inputs[0])
     for i,x in enumerate((gi,oi,e,ip,go)): x.location=(i*220,0)
     ob.modifiers.new("instances","NODES").node_group=g; return ob
+
+# ======================================================================= where everything stands
+import time, zlib
+SPECIES=[("quercus","oak"),("oak","oak"),("tilia","lime"),("lime","lime"),("ulmus","lime"),("elm","lime"),("platanus","plane"),("betula","birch"),("birch","birch"),("populus nigra","poplar"),("poplar","poplar"),("salix","willow"),("willow","willow"),
+         ("prunus","cherry"),("cherry","cherry"),("sorbus","cherry"),("malus","cherry"),("crataegus","cherry"),("magnolia","cherry"),("pyrus","cherry"),("pinus","pine"),("pine","pine"),("larix","pine"),("cedrus","pine"),("cupress","cypress"),("taxus","cypress"),("abies","cypress"),
+         ("picea","cypress"),("sequoia","cypress"),("metasequoia","cypress"),("chamaecyparis","cypress"),("ilex","cypress"),("fagus","copper"),("beech","copper"),("acer","sycamore"),("aesculus","sycamore"),("fraxinus","sycamore"),("alnus","sycamore")]
+class Mask:
+    """1 m raster of what stands where: 1 building, 2 carriageway or track, 3 water, 4 landmark ground, 5 path, 6 pitch, 7 within 3 m of a building"""
+    def __init__(s,box):
+        from PIL import Image, ImageDraw
+        s.x0,s.y0,x1,y1=[int(math.floor(v)) for v in box.bounds]; s.w=x1-s.x0+2; s.h=y1-s.y0+2; im=Image.new("L",(s.w,s.h),0); d=ImageDraw.Draw(im); P=lambda a:[(float(x-s.x0),float(y-s.y0)) for x,y in a]; hit=lambda b:b[0]<x1 and b[2]>s.x0 and b[1]<y1 and b[3]>s.y0
+        def fill(g,c):
+            for p in polys(g):
+                if not hit(p.bounds): continue
+                if p.interiors:
+                    m=Image.new("1",(s.w,s.h),0) if s.w*s.h<4e6 else None
+                    if m is None:
+                        b=p.bounds; bx=[max(0,int(b[0]-s.x0)-1),max(0,int(b[1]-s.y0)-1),min(s.w,int(b[2]-s.x0)+2),min(s.h,int(b[3]-s.y0)+2)]; m=Image.new("1",(bx[2]-bx[0],bx[3]-bx[1]),0); e=ImageDraw.Draw(m); Q=lambda a:[(x-bx[0],y-bx[1]) for x,y in P(a)]
+                    else: bx=[0,0]; e=ImageDraw.Draw(m); Q=P
+                    e.polygon(Q(p.exterior.coords),fill=1); [e.polygon(Q(r.coords),fill=0) for r in p.interiors]; im.paste(c,(bx[0],bx[1]),m)
+                else: d.polygon(P(p.exterior.coords),fill=c)
+        for r in table("land_use"):
+            if r["class"]=="pitch": fill(geom_xy(r["geometry"]),6)
+        B=[geom_xy(b["geometry"]) for b in table("building")]
+        for g in B:
+            if hit(g.bounds): fill(g.buffer(3,quad_segs=1),7)
+        s.water=[]
+        for r in table("water"):
+            g=geom_xy(r["geometry"])
+            if "Polygon" in g.geom_type and hit(g.bounds): fill(g,3); s.water.append(g)
+        import roads as R
+        s.R=R; s.net=[l for l in R.network() if hit((l.xy[:,0].min(),l.xy[:,1].min(),l.xy[:,0].max(),l.xy[:,1].max()))]
+        for n,c,ex in((R.FOOT,5,1.4),(R.VEH,2,1.6),(R.RAIL,2,2.6)):
+            for l in s.net:
+                if l.net==n and not l.et.all(): d.line(P(l.xy),fill=c,width=max(1,int(round(l.w+ex+(2*l.pw if n==R.VEH else 0)*.0))),joint="curve")
+        for r in table("infrastructure"):
+            if r["class"] in("parking_space",): fill(geom_xy(r["geometry"]),2)
+        for g in B:
+            if hit(g.bounds): fill(g,1)
+        H=R.holes()
+        if H is not None: fill(H,4)
+        s.a=np.asarray(im)
+    def at(s,p): i=np.clip((p[:,0]-s.x0).astype(int),0,s.w-1); j=np.clip((p[:,1]-s.y0).astype(int),0,s.h-1); return s.a[j,i]
+def grid(g,cell,p,seed,lim):
+    """jittered grid points inside a polygon; every cell has its own random numbers, so crops agree with the full build"""
+    b=g.intersection(lim).bounds
+    if len(b)<4 or b[0]!=b[0]: return np.zeros((0,3))
+    I,J=np.meshgrid(np.arange(math.floor(b[0]/cell),math.ceil(b[2]/cell)),np.arange(math.floor(b[1]/cell),math.ceil(b[3]/cell))); I,J=I.ravel(),J.ravel(); q=(I.astype(np.int64)*73856093)^(J.astype(np.int64)*19349663)^seed
+    f=lambda k:(np.sin((q%1000003)*12.9898+k*78.233)*43758.5453)%1.0
+    x=(I+.5+(f(1)-.5)*.84)*cell; y=(J+.5+(f(2)-.5)*.84)*cell; shapely.prepare(g); k=(f(3)<p)&shapely.contains_xy(g,x,y); return np.column_stack([x,y,f(4)])[k]
+def build(col,crop=None):
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); t0=time.time(); say=lambda s:print(f"  trees {time.time()-t0:6.1f}s {s}",flush=True)
+    full=sbox(*bounds_xy()); box=full if crop is None else sbox(*crop).intersection(full); M=Mask(box.buffer(12,join_style="mitre")); R=M.R; say("mask"); shapely.prepare(box)
+    T=defaultdict(list); hit=lambda b:b[0]<box.bounds[2] and b[2]>box.bounds[0] and b[1]<box.bounds[3] and b[3]>box.bounds[1]; r=np.random.default_rng(5)
+    def plant(P,mix,ok=(0,),size=(.0,1.),dz=0.):
+        """P: x, y, random 0-1; mix {species: weight}; ok = mask values allowed; size = part of each species' height range used"""
+        if len(P)==0: return P
+        m=M.at(P); P=P[np.isin(m,ok)&shapely.contains_xy(box,P[:,0],P[:,1])]; u=(P[:,2]*977.13)%1; v=(P[:,2]*3571.7)%1; w=(P[:,2]*6151.9)%1; n=list(mix); c=np.cumsum([mix[k] for k in n]); s=np.minimum(np.searchsorted(c/c[-1],u),len(n)-1)
+        for i,k in enumerate(n):
+            q=s==i
+            if q.any(): _,h0,_,lo,hi=TREES[k]; h=(lo+(hi-lo)*(size[0]+(size[1]-size[0])*v[q]))/h0; g=h*(.86+.3*w[q]); x,y=P[q,0],P[q,1]; T[k].append(np.column_stack([x,y,ground_z(x,y)+dz,g,g,h,np.zeros(len(x)),np.zeros(len(x)),w[q]*2*np.pi]))
+        return P
+    tags=lambda q:dict(q.get("source_tags") or [])
+    # 1. trees on the map
+    got=[]; street=("lime","plane","sycamore","cherry","birch"); by=defaultdict(list)
+    for q in table("land"):
+        if q["class"]!="tree": continue
+        p=geom_xy(q["geometry"])
+        if p.geom_type!="Point" or not box.contains(p): continue
+        t=tags(q); n=" ".join(str(t.get(k,"")) for k in("genus","species","species:en","taxon","genus:en")).lower(); k=next((b for a,b in SPECIES if a in n),None); h=zlib.crc32(q["id"].encode())/2**32
+        if k=="copper" and "purpurea" not in n and h<.7: k="sycamore"
+        if k is None: k=("pine","cypress")[int(h*2)] if t.get("leaf_type")=="needleleaved" else ("sycamore","lime","oak","plane","sycamore","birch","cherry","lime","copper","sycamore")[int(h*10)]
+        by[k].append((p.x,p.y,(h*7919)%1)); got.append((p.x,p.y))
+    for k,P in by.items():
+        P=np.array(P); near=M.at(P)==7; plant(P[~near],{k:1},(0,2,5,6),(.1,.85)); plant(P[near],{k:1},(7,),(0,.3))
+    G=cKDTree(np.array(got) if got else np.array([[1e9,1e9]])); far_=lambda P,d:P[G.query(P[:,:2])[0]>d] if len(P) else P; say(f"mapped trees {len(got)}")
+    # 2. rows, woods, scrub, gardens, parks, railway banks
+    veg=[]
+    for q in table("land"):
+        g=geom_xy(q["geometry"]); c=q["class"]
+        if not hit(g.bounds): continue
+        s=zlib.crc32(q["id"].encode())&0xffff
+        if c=="tree_row": n=max(2,int(g.length/8)); a=shapely.get_coordinates(shapely.line_interpolate_point(g,np.linspace(0,g.length,n))); plant(far_(np.column_stack([a,(np.arange(n)*.137+s/65536)%1]),4),{("lime","poplar","plane")[s%3]:1},(0,5,7),(.2,.6))
+        elif c in("wood","forest") and "Polygon" in g.geom_type: veg.append(g); plant(far_(grid(g,7.2,.93,1,box),3.5),{"sycamore":4,"oak":3,"birch":1.2,"lime":.8,"pine":.35},(0,5)); plant(grid(g,5.5,.4,2,box),{"shrub":1},(0,))
+        elif c in("scrub","shrubbery","heath","shrub") and "Polygon" in g.geom_type: veg.append(g); plant(grid(g,3.4,.7,3,box),{"shrub":1}); plant(grid(g,16,.4,4,box),{"birch":2,"sycamore":2,"cherry":1},(0,),(0,.4))
+    V=shapely.union_all(veg) if veg else Polygon(); sm=("park","cemetery","grave_yard","garden","recreation_ground","village_green")
+    for q in table("land_use"):
+        c=q["class"]; g=geom_xy(q["geometry"])
+        if "Polygon" not in g.geom_type or not hit(g.bounds) or g.area<150: continue
+        if c in sm: g=(g if g.is_valid else g.buffer(0)).difference(V); plant(far_(grid(g,24,.30 if c=="park" else .4,5,box),11),{"lime":3,"oak":2,"sycamore":3,"copper":.8,"cherry":1.5,"pine":.6,"birch":1,"cypress":.5 if c=="park" else 2},(0,),(.1,.7)); plant(grid(g,13,.10,6,box),{"shrub":1})
+        elif c in("residential","allotments","garages"): g=(g if g.is_valid else g.buffer(0)).difference(V); plant(far_(grid(g,13,.27 if c=="residential" else .1,7,box),8),{"cherry":5,"birch":1.6,"cypress":1.3,"sycamore":.8,"lime":.25},(0,),(0,.42)); plant(grid(g,7.5,.34,8,box),{"shrub":1},(0,7),(0,.75))
+    rl=[l for l in M.net if l.net==R.RAIL and not l.et.any()]
+    if rl: u=shapely.union_all([shapely.linestrings(l.xy) for l in rl]); plant(far_(grid(u.buffer(13).difference(u.buffer(5)),5.,.42,9,box),4),{"shrub":6,"birch":1,"sycamore":1.3},(0,),(0,.35))
+    if crop is None or True:
+        for q in table("infrastructure"):
+            if q["class"]!="hedge": continue
+            g=geom_xy(q["geometry"]); g=g if "Line" in g.geom_type else g.boundary
+            if not hit(g.bounds): continue
+            for l in shapely.get_parts(g):
+                n=max(1,int(round(l.length/2.8)))
+                if l.length<1: continue
+                a=shapely.get_coordinates(shapely.line_interpolate_point(l,(np.arange(n)+.5)*l.length/n)); e=shapely.get_coordinates(shapely.line_interpolate_point(l,(np.arange(n)+.6)*l.length/n))-a; k=np.isin(M.at(a),(0,5,6,7))&shapely.contains_xy(box,a[:,0],a[:,1]); a,e=a[k],e[k]
+                if len(a): z=ground_z(a[:,0],a[:,1]); T["hedge"].append(np.column_stack([a,z,np.full(len(a),l.length/n/3+.04),np.ones(len(a)),np.full(len(a),1.05),np.zeros(len(a)),np.zeros(len(a)),np.arctan2(e[:,1],e[:,0])]))
+    n=0
+    for k,L in T.items():
+        P=np.concatenate(L); near=np.zeros(len(P),bool); c=np.hypot(P[:,0]+60,P[:,1]-560); b=np.hypot(P[:,0]-1000,P[:,1]+1450); near=(c<1050)|(b<750); n+=len(P); print(f"    {k:9s} {len(P):6d} ({near.sum()} close-up)",flush=True)
+        for q,s in((near,""),(~near,"_far")):
+            if q.any(): instancer("trees_"+k+s,TREES[k][0](bool(s)),P[q,:3],P[q,3:6],P[q,6:9],col)
+    say(f"{n} plants"); _furniture(M,R,box,col,r,say); return n
+def _furniture(M,R,box,col,r,say):
+    """street lamps, people and boats"""
+    def out(name,maker,P,sc=None):
+        P=np.asarray(P,float).reshape(-1,4)
+        if len(P)==0: return 0
+        k=shapely.contains_xy(box,P[:,0],P[:,1])&(M.at(P)!=4); P=P[k]
+        if len(P)==0: return 0
+        s=np.ones((len(P),3))*(1 if sc is None else (sc[0]+(sc[1]-sc[0])*r.random(len(P)))[:,None]); e=np.zeros((len(P),3)); e[:,2]=P[:,3]; instancer(name,maker(),P[:,:3],s,e,col); return len(P)
+    parks=shapely.union_all([g if g.is_valid else g.buffer(0) for q in table("land_use") if q["class"] in("park","garden","cemetery") for g in [geom_xy(q["geometry"])] if "Polygon" in g.geom_type and g.area>3000 and g.intersects(box)]) if True else None
+    # lamps: those on the map, then regular columns along the other streets
+    cl=[(l,shapely.linestrings(l.xy)) for l in M.net if l.net==R.VEH and l.cls in("trunk","primary","secondary","tertiary","unclassified","residential") and not l.et.any()]; tr=shapely.STRtree([g for _,g in cl]) if cl else None; col_=[];lan=[];have=[]
+    for q in table("infrastructure"):
+        if q["class"]!="street_lamp": continue
+        g=geom_xy(q["geometry"])
+        if not box.contains(g): continue
+        i,d=tr.query_nearest(g,return_distance=True,all_matches=False) if tr is not None else ([],[]); z=float(ground_z(g.x,g.y)); have.append((g.x,g.y))
+        if len(i) and d[0]<14: c=cl[i[0]][1]; e=c.interpolate(c.project(g)); col_.append((g.x,g.y,z,math.atan2(e.y-g.y,e.x-g.x)))
+        else: lan.append((g.x,g.y,z,0))
+    HT=cKDTree(np.array(have) if have else np.array([[1e9,1e9]]))
+    for l,g in cl:
+        L=g.length
+        if L<14: continue
+        n=max(1,int(L//31)); v=(np.arange(n)+.5)*L/n; a=shapely.get_coordinates(shapely.line_interpolate_point(g,v)); b=shapely.get_coordinates(shapely.line_interpolate_point(g,np.minimum(v+.5,L)))-shapely.get_coordinates(shapely.line_interpolate_point(g,np.maximum(v-.5,0))); b/=np.maximum(np.hypot(*b.T),1e-6)[:,None]
+        s=np.where(np.arange(n)%2==0,1,-1); o=np.column_stack([b[:,1],-b[:,0]])*s[:,None]; p=a+o*(l.w/2+(.55 if l.pw>0 else 1.4)); m=M.at(p); k=(HT.query(p)[0]>18)&~np.isin(m,(1,3)); h=np.interp(v,R._cum(l.xy),l.h); z=ground_z(p[:,0],p[:,1])+h+.3; col_+=[(*q,w,math.atan2(-e[1],-e[0])) for q,w,e in zip(p[k],z[k],o[k])]
+    for l in M.net:                                                   # park and riverside paths
+        if l.net==R.FOOT and l.cls in("footway","cycleway","pedestrian") and not l.eb.any():
+            g=shapely.linestrings(l.xy)
+            if g.length>40 and np.hypot(*(l.xy.mean(0)-(-60,700)))<900: n=int(g.length//30); a=shapely.get_coordinates(shapely.line_interpolate_point(g,(np.arange(n)+.5)*30)); k=(HT.query(a)[0]>20)&(M.at(a+[1.5,0])==0); lan+=[(x+1.5,y,float(ground_z(x+1.5,y)),0) for x,y in a[k]] if l.xy[0,0]%3<1 else []
+    nl=out("lamps_street",lamp,col_)+out("lamps_lantern",lantern,lan); say(f"{nl} lamps")
+    # people: busy in the shopping streets, thinner on pavements and in parks
+    P=[]; cen=lambda a:np.hypot(a[:,0]-60,a[:,1]-250)
+    for l in M.net:
+        if l.net==R.RAIL or l.et.any() or l.cls in("steps","track","service","unknown"): continue
+        g=shapely.linestrings(l.xy); c=float(cen(l.xy).min()); bay=float(np.hypot(l.xy[:,0]-1000,l.xy[:,1]+1400).min())
+        gap=2.2 if l.cls=="pedestrian" and c<700 else 9 if l.cls=="pedestrian" else (16 if c<700 or bay<350 else 40 if c<1300 or bay<700 else 130) if l.net==R.VEH and l.pw>0 else (22 if c<900 or bay<400 else 90) if l.cls in("footway","path","cycleway") else None
+        if gap is None: continue
+        n=r.poisson(g.length/gap); v=np.sort(r.random(n))*g.length
+        if n==0: continue
+        a=shapely.get_coordinates(shapely.line_interpolate_point(g,v)); e=min(1.,g.length*.4); b=shapely.get_coordinates(shapely.line_interpolate_point(g,np.minimum(v+e,g.length)))-shapely.get_coordinates(shapely.line_interpolate_point(g,np.maximum(v-e,0))); b/=np.maximum(np.hypot(*b.T),1e-6)[:,None]; nn=np.column_stack([b[:,1],-b[:,0]]); s=r.choice((-1,1),n)
+        o=r.uniform(-.42,.42,n)*l.w if l.net==R.FOOT or l.cls=="pedestrian" else s*(l.w/2+r.uniform(.5,max(.6,l.pw-.4),n)); p=a+nn*o[:,None]; h=np.interp(v,R._cum(l.xy),l.h); z=ground_z(p[:,0],p[:,1])+h+(.24 if l.net==R.FOOT else .31 if l.cls=="pedestrian" else .42); d=r.choice((-1,1),n); yaw=np.arctan2(b[:,1]*d,b[:,0]*d)-np.pi/2+r.normal(0,.25,n); m=M.at(p); k=~np.isin(m,(1,3,4)); P.append(np.column_stack([p,z,yaw])[k])
+    P=np.concatenate(P) if P else np.zeros((0,4)); w=r.choice(len(PEOPLE),len(P),p=[.24,.14,.2,.14,.13,.1,.05]); np_=sum(out("people_"+k,PEOPLE[k],P[w==i],(.94,1.05)) for i,k in enumerate(PEOPLE)); say(f"{np_} people")
+    # boats: moored either side of the pontoons
+    W=shapely.union_all([g if g.is_valid else g.buffer(0) for g in M.water]) if M.water else None; B=[]
+    if W is not None and not W.is_empty:
+        Z=[geom_xy(q["geometry"]).buffer(25) for q in table("land_use") if q["class"]=="marina"]; Z=shapely.union_all([z for z in Z if z.intersects(box)]) if Z else Polygon(); shapely.prepare(W); PI=[g for q in table("infrastructure") if q["class"]=="pier" for g in [geom_xy(q["geometry"])] if g.intersects(box)]; AP=shapely.union_all([g.buffer(1.1) for g in PI]) if PI else Polygon(); shapely.prepare(AP)
+        for g in PI:
+            if "Line" not in g.geom_type or g.length<9 or not g.intersects(Z): continue
+            v=np.arange(3,g.length-1,4.4); a=shapely.get_coordinates(shapely.line_interpolate_point(g,v)); b=shapely.get_coordinates(shapely.line_interpolate_point(g,np.minimum(v+.5,g.length)))-shapely.get_coordinates(shapely.line_interpolate_point(g,np.maximum(v-.5,0))); b/=np.maximum(np.hypot(*b.T),1e-6)[:,None]
+            for s in(-1,1):
+                o=np.column_stack([b[:,1],-b[:,0]])*s; p=a+o*6.6; tip=a+o*12; mid=a+o*3.4; k=shapely.contains_xy(W,p[:,0],p[:,1])&shapely.contains_xy(W,tip[:,0],tip[:,1])&~shapely.contains_xy(AP,p[:,0],p[:,1])&~shapely.contains_xy(AP,tip[:,0],tip[:,1])&~shapely.contains_xy(AP,mid[:,0],mid[:,1])&(r.random(len(p))<.74); f=r.choice((0,np.pi),len(p),p=(.3,.7)); B+=[(*q,BAY_Z,math.atan2(e[1],e[0])-np.pi/2+w) for q,e,w in zip(p[k],o[k],f[k])]
+        if B:
+            B=np.array(B); keep=[]; bt=cKDTree(B[:,:2]); dead=set()
+            for i in range(len(B)):
+                if i in dead: continue
+                keep.append(i); dead|=set(j for j in bt.query_ball_point(B[i,:2],3.6) if j>i)
+            B=B[keep]; w=r.choice(4,len(B),p=[.46,.12,.3,.12]); nb=sum(out(k,OTHERS[k],B[w==i],(.82,1.08)) for i,k in enumerate(("boat_yacht","boat_yacht_navy","boat_cruiser","boat_day"))); say(f"{nb} boats")
+        big=polys(W); big=max(big,key=lambda q:q.area)
+        if big.area>3e5: Q=grid(big.buffer(-130),260,.16,12,box); out("boat_sailing",OTHERS["boat_sailing"],np.column_stack([Q[:,:2],np.full(len(Q),BAY_Z),Q[:,2]*6.28]) if len(Q) else [])
