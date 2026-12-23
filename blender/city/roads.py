@@ -37,6 +37,15 @@ def holes():
             p=Polygon(r); ps+=polys(p if p.is_valid else p.buffer(0))
     return shapely.union_all(ps) if ps else None
 
+@functools.lru_cache(None)
+def levels():
+    """[(area, xs, zs)] from "rail_level" in landmarks/*.json: tracks inside run at a set height (a function of x), on that landmark's own formation"""
+    out=[]
+    for f in glob.glob(f"{ROOT}/landmarks/*.json"):
+        r=json.load(open(f)).get("rail_level")
+        if r: out.append((Polygon(r["poly"]).buffer(0),*np.array(r["xz"],float).T))
+    return out
+
 # ====================================================================== 1. network and heights
 class Line: pass
 def _ivals(rules,key,val):
@@ -236,7 +245,8 @@ def network():
             e=np.flatnonzero(l.eb)
             for run in np.split(e,np.flatnonzero(np.diff(e)>1)+1):
                 if l.d[run].sum()>250: n=l.n[run[0]:run[-1]+2]; big[n]=True; hs[n]=8.0 if "Butetown" in l.name else 6.8
-    vf=np.where(big,base+np.minimum(hs,cap*.85),base); Zs=np.full(N,-1e9); Zs[big]=vf[big]
+    vf=np.where(big,base+np.minimum(hs,cap*.85),base); Zs=np.full(N,-1e9); Zs[big]=vf[big]; flat=np.full(N,np.nan)
+    for a,xs,zs in levels(): k=np.flatnonzero((net==RAIL)&shapely.contains_xy(a,xy[:,0],xy[:,1])); flat[k]=np.interp(xy[k,0],xs,zs); Zs[k]=flat[k]
     for x in X:
         l=x.U; k=np.abs(l.t-x.tu)*l.tot<=x.half+.5; x.nu=l.n[k]; x.nd=x.D.n[np.argmin(np.abs(x.D.t-x.td))]
         if len(x.nu)==0: x.nu=l.n[[np.argmin(np.abs(l.t-x.tu))]]
@@ -253,6 +263,7 @@ def network():
     A=sp.coo_matrix((np.ones(2*len(I)),(np.r_[I,J],np.r_[J,I])),(N,N)).tocsr(); dA=np.maximum(np.asarray(A.sum(1)).ravel(),1); fl=np.maximum(base,Zs-.15)
     for _ in range(25): z=np.where(near,np.maximum(fl,.4*z+.6*(A@z)/dA),z)
     z=np.where(near&(z-base<.05),base,z)
+    z=np.where(np.isfinite(flat),flat,z)
     # a path on a road bridge: the deck already has pavements, so drop it; beside a motorway viaduct it shares the deck height
     def ends(net_): return [(l,i) for l in L if (l.net==FOOT)==net_ and l.net!=RAIL for i in np.flatnonzero(l.eb)]
     vb,fb=ends(False),ends(True); lift=[]
@@ -277,7 +288,7 @@ def network():
     if fs:
         F=z.copy(); so=np.array([n for n,_ in fs]); F[so]=np.maximum(F[so],[q for _,q in fs]); z2=spread(F,W,so); fm=net==FOOT; z=np.where(fm,np.maximum(z,z2),z)
     for l in L: l.z=z[l.n]; l.g=gz[l.n]; l.h=l.z-base[l.n]
-    network.deg=deg; network.xy=xy; network.net=net; network.X=X; network.zn=z; network.base=base; network.iters=it
+    network.deg=deg; network.flat=np.isfinite(flat); network.xy=xy; network.net=net; network.X=X; network.zn=z; network.base=base; network.iters=it
     return L
 
 # ====================================================================== geometry helpers
@@ -400,7 +411,7 @@ def chunks():
     """runs of edges in one state: 'g' on the ground, 'e' raised on an embankment, 'b' bridge deck"""
     L=network(); out=[]; adj=defaultdict(set)
     for l in L:
-        st=np.where(l.et,3,np.where(l.eb,2,np.where((l.h[1:]>.06)|(l.h[:-1]>.06),1,0))); st=np.where(l.eh,0,st); k=np.flatnonzero(np.r_[True,np.diff(st)!=0]); l.st=st
+        st=np.where(l.et,3,np.where(l.eb,2,np.where((l.h[1:]>.06)|(l.h[:-1]>.06),1,0))); st=np.where(l.eh,0,st); st=np.where(network.flat[l.n[1:]]&network.flat[l.n[:-1]]&(st==1),0,st); k=np.flatnonzero(np.r_[True,np.diff(st)!=0]); l.st=st
         for i in range(len(st)): adj[l.n[i]].add((id(l),i,st[i])); adj[l.n[i+1]].add((id(l),i,st[i]))
         for a,b in zip(k,np.r_[k[1:],len(st)]):
             if st[a]==3: continue
@@ -597,7 +608,7 @@ def platforms(C,G,box):
         g=geom_xy(r["geometry"]); g=g.buffer(1.6,cap_style="flat") if "Line" in g.geom_type else g
         for p in polys(g):
             c=p.representative_point()
-            if not box.contains(c) or (H is not None and H.contains(c)): continue
+            if not box.contains(c) or (H is not None and H.contains(c)) or any(a.contains(c) for a,_,_ in levels()): continue
             d,i=T.query((c.x,c.y))
             if d>40: continue
             z=float(pz[i])+1.1; V,F=tri(polys(p.buffer(-.55))); G.add(np.column_stack([V,np.full(len(V),z)]),F,"pavement_tar"); V,F=tri(polys(p.difference(p.buffer(-.55)))); G.add(np.column_stack([V,np.full(len(V),z)]),F,"kerb")

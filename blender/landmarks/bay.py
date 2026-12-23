@@ -62,6 +62,7 @@ def strata(k,P,z0,z1,seed,wood=.1,slot=.16,big=1.5):
         z+=h
 def plant(k,P,z,seed,n=6):
     r=np.random.default_rng(seed); I=P.buffer(-4); b=I.bounds; t=0
+    if I.is_empty: return
     for _ in range(200):
         x,y=r.uniform(b[0],b[2]),r.uniform(b[1],b[3]); lx,ly,h=r.uniform(2,6),r.uniform(1.6,3.5),r.uniform(1,2.4)
         if I.contains(rect(x,y,lx,ly,0)): k.bx(x,y,z,lx,ly,h,"roof_metal"); t+=1
