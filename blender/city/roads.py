@@ -368,7 +368,7 @@ def cells(g,cell=20,fine=.03):
         q=ps[a:b]; J,q=strips(q,shapely.bounds(q),1,cell)
         if len(q)==0: continue
         e=E[np.clip(J-j0,0,E.shape[0]-1),np.clip(I[a]-i0,0,E.shape[1]-1)]; out.append(q[e<=fine])
-        for lo,hi,c in((fine,4*fine,10),(4*fine,1e9,5)):
+        for lo,hi,c in((fine,3*fine,10),(3*fine,1e9,5)):
             r=q[(e>lo)&(e<=hi)]
             if len(r):
                 k,r=strips(r,shapely.bounds(r),0,c)

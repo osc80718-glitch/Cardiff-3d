@@ -215,9 +215,25 @@ def reserved():
         d=json.load(open(f)); ids|=set(d.get("exclude_ids",[]))
         for p in d.get("exclude_polys_xy",[]): ps.append(Polygon(p))
     return ids,ps
+@functools.lru_cache(None)
+def _still(id_):
+    """level of a lake, dock or basin in the laser survey: the lowest tenth of the readings inside it"""
+    import survey
+    g=geom_xy(next(r["geometry"] for r in table("water") if r["id"]==id_)); q=g.buffer(-2.5); q=q if q.area>25 else g; b=q.bounds; n=max(8,min(160,int(b[2]-b[0]))); X,Y=np.meshgrid(np.linspace(b[0],b[2],n),np.linspace(b[1],b[3],max(8,min(160,int(b[3]-b[1]))))); k=shapely.contains_xy(q,X,Y)
+    if k.sum()<5: return None
+    z=survey.dtm(X[k],Y[k]); z=z[np.isfinite(z)]; return float(np.percentile(z,10)) if len(z)>4 else None
+def _surveyed(row,poly,x,y):
+    if not os.path.exists(DATA+"/survey.json"): return None
+    sub,cls=row["subtype"],row["class"]; c=(row.get("names") or {}).get("primary") or ""
+    if sub=="ocean" or cls in("sea","bay","ocean") or cls=="swimming_pool" or "Bay" in c: return None
+    if sub in("river","stream","canal") or cls in("river","stream","canal"):      # lowest reading within a few metres; ground.py makes it run downhill
+        import survey; e=np.arange(-7.5,8,2.5); s=np.stack([survey.dtm(x+a,y+b) for a in e for b in e if a*a+b*b<62]); k=np.isfinite(s).any(0); s=np.where(np.isfinite(s),s,1e9); z=np.partition(s,2,axis=0)[2]; return np.maximum(np.where(k&(z<1e8),z,BAY_Z),BAY_Z)
+    z=_still(row["id"]) if poly is None or "Polygon" in poly.geom_type else None
+    return None if z is None else np.full(x.shape,max(z,BAY_Z if z>3.5 else z))
 def water_z(row, poly, x, y):
     """water surface height at x,y (arrays ok) for a data/water row whose local polygon is poly"""
-    x=np.asarray(x,float); y=np.asarray(y,float); sub,cls=row["subtype"],row["class"]
+    x=np.asarray(x,float); y=np.asarray(y,float); sub,cls=row["subtype"],row["class"]; v=_surveyed(row,poly,x,y)
+    if v is not None: return v
     if sub in("ocean",) or cls in("sea","bay","ocean"): return np.full(x.shape,SEA_Z)
     if cls in("lake","pond","reservoir","basin","moat","swimming_pool"): 
         return np.full(x.shape,base_z(poly)-(.3 if cls=="swimming_pool" else .8))

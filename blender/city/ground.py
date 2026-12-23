@@ -12,7 +12,7 @@ from scipy.spatial import cKDTree
 from scipy import ndimage as nd
 
 OFF_LINES = .21
-CELL = 10.0
+CELL = 5.0
 
 # ======================================================================= materials
 def _links(m):
@@ -146,13 +146,13 @@ class NM:
 
 # ======================================================================= grid, draping
 def make_cells(R):
-    """adaptive squares over the region: 40 m where the ground is nearly plane, else 20, else 10"""
+    """adaptive squares over the region: 40 m where the ground is nearly plane, else 20, 10 or 5"""
     x0,y0,x1,y1=R; h=40.; X,Y=np.meshgrid(np.arange(math.floor(x0/h)*h,x1,h),np.arange(math.floor(y0/h)*h,y1,h)); X,Y=X.ravel(),Y.ravel()
     def err(X,Y,h):
         t=np.linspace(0,1,5); U,W=[a.ravel() for a in np.meshgrid(t,t)]; Z=ground_z(X[:,None]+U*h,Y[:,None]+W*h); a,b,c,d=(ground_z(X+i*h,Y+j*h)[:,None] for i,j in((0,0),(1,0),(1,1),(0,1)))
         return np.abs(np.where(U>W,a+(b-a)*U+(c-b)*W,a+(c-d)*U+(d-a)*W)-Z).max(1)
     out=[]
-    for h,lim in((40.,.03),(20.,.045),(10.,None)):
+    for h,lim in((40.,.08),(20.,.09),(10.,.1),(5.,None)):
         if not len(X): break
         ok=np.ones(len(X),bool) if lim is None else err(X,Y,h)<lim; out.append(np.column_stack([X[ok],Y[ok],np.full(ok.sum(),h)]))
         X,Y=X[~ok],Y[~ok]; k=h/2; X=np.concatenate([X,X+k,X,X+k]); Y=np.concatenate([Y,Y,Y+k,Y+k])
