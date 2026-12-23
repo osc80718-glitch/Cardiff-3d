@@ -820,12 +820,14 @@ def gardens(col):
     for sx,sy,face in((83,925,-.93),(69,877,-.93),(116,831,2.2),(-172,1115,-.93)):
         z=float(ground_z(sx,sy)); yaw=face+up; k.bx(sx,sy,z-.6,3.4,3.4,.9,"granite",yaw); k.bx(sx,sy,z+.3,2.6,2.6,.3,"granite",yaw); k.bx(sx,sy,z+.6,1.6,1.6,2.5,"granite",yaw,.94,.94); k.bx(sx,sy,z+3.1,1.85,1.85,.25,"granite",yaw); fig(k,sx,sy,z+3.35,2.7,yaw,"robed","bronze")
     x,y=-123,1050; z=float(ground_z(x,y)); k.bx(x,y,z-.5,5.2,1.6,.9,"granite",math.radians(127)); k.bx(x,y,z+.4,4.2,.7,2.0,"granite",math.radians(127))     # Falklands memorial
-    d=math.radians(37); u=np.array((math.cos(d),math.sin(d))); n=np.array((u[1],-u[0])); c=np.array((-53.,920.))+n*75; z=max(float(ground_z(*(c+u*t))) for t in(-22,0,22)); R=rect(c[0],c[1],46,9,d); In=rect(c[0],c[1],44.6,7.6,d)
-    k.prism(R.difference(In),z-1,z+.62,ST); k.flat(In,z+.42,"water_river"); k.prism(R.buffer(2.6,join_style=2).difference(R),z-.8,z+.12,"paving")
-    r=np.random.RandomState(3)
-    for t in(-15,0,15):
-        q=c+u*t; lathe(k,q[0],q[1],z+.4,[(1.1,0),(1.1,.25),(.35,.3),(.3,.9)],16,"bronze")
-        for j in range(26): a=r.uniform(0,2*pi); o=r.uniform(.05,.5); h=r.uniform(2.6,4.6); e=q+np.array((math.cos(a),math.sin(a)))*o; tube(k,[(q[0],q[1],z+1.2),((q[0]+e[0])/2,(q[1]+e[1])/2,z+.9+h),(e[0]+(e[0]-q[0])*1.3,e[1]+(e[1]-q[1])*1.3,z+.45)],[.05,.035,.02],"spray",4)
+    # the pool and jets on City Hall Lawn, both from the map
+    W=[geom_xy(r["geometry"]) for r in table("water")]; W=[g for g in W if g.geom_type=="Polygon" and 100<g.area<400 and g.distance(Point(-.6,842.5))<5]; r=np.random.RandomState(3)
+    for g in W:
+        z=max(float(ground_z(*c)) for c in g.exterior.coords); k.prism(g.buffer(.55,join_style=2).difference(g),z-1,z+.6,ST); k.flat(g,z+.42,"water_river"); k.prism(g.buffer(2.4,join_style=2).difference(g.buffer(.5,join_style=2)),z-.8,z+.2,"paving")
+        J=[geom_xy(q["geometry"]) for q in table("infrastructure") if q["class"]=="fountain"]
+        for q in [np.array((q.x,q.y)) for q in J if q.geom_type=="Point" and g.buffer(1).contains(q)]:
+            lathe(k,q[0],q[1],z+.3,[(.3,0),(.3,.2),(.1,.25),(.07,.5)],10,"bronze")
+            for j in range(14): a=r.uniform(0,2*pi); o=r.uniform(.04,.3); h=r.uniform(1.8,3.4); e=q+np.array((math.cos(a),math.sin(a)))*o; tube(k,[(q[0],q[1],z+.75),((q[0]+e[0])/2,(q[1]+e[1])/2,z+.6+h),(e[0]+(e[0]-q[0])*1.1,e[1]+(e[1]-q[1])*1.1,z+.45)],[.03,.025,.012],"spray",4)
     k.finish(col)
 
 def _mats():
