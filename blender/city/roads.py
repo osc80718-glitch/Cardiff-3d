@@ -4,7 +4,7 @@
 3. raised   : embankments with grass slopes or stone retaining walls, bridge decks with depth, parapets and piers
 4. rail     : ballast, sleepers, rails, platforms;  5. UK road markings;  6. traffic and parked cars as linked instances
 Areas listed as "ground_holes_xy" in landmarks/*.json are left empty: that landmark brings its own roads."""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sys, os, time; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import *
 from collections import defaultdict
 from shapely import STRtree
@@ -14,7 +14,7 @@ import scipy.sparse as sp
 from scipy.sparse.csgraph import dijkstra, connected_components
 import scipy.sparse.linalg as spla
 
-VEH,FOOT,RAIL=0,1,2
+VEH,FOOT,RAIL=0,1,2; pi=math.pi
 OFF={VEH:.30,FOOT:.24,RAIL:.42}                 # surface height above ground_z
 # class: (carriageway width, pavement width each side, one-way width)
 WID={"trunk":(12,2.5,8.4),"primary":(11,2.6,8),"secondary":(9,2.4,7),"tertiary":(8,2.2,6.5),"unclassified":(6.8,2.0,5.5),"residential":(6,1.8,5),
@@ -298,7 +298,9 @@ class Geo:
     def finish(s,col,smooth=False):
         import bpy
         if not s.F: return None
-        V=np.concatenate(s.V); F=np.concatenate(s.F); M=np.concatenate(s.M); me=bpy.data.meshes.new(s.name)
+        V=np.concatenate(s.V); F=np.concatenate(s.F); M=np.concatenate(s.M)
+        if not len(F): return None
+        u,F=np.unique(F,return_inverse=True); V=V[u]; F=F.reshape(-1,3); me=bpy.data.meshes.new(s.name)
         me.vertices.add(len(V)); me.vertices.foreach_set("co",V.astype("f4").ravel()); me.loops.add(3*len(F)); me.loops.foreach_set("vertex_index",F.astype("i4").ravel())
         me.polygons.add(len(F)); me.polygons.foreach_set("loop_start",np.arange(0,3*len(F),3,dtype="i4"))
         for m in s.mats: me.materials.append(rmat(m))
@@ -485,3 +487,359 @@ def tiles(crop):
 def pmap(f,xs,n=4):
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(n) as ex: return list(ex.map(f,xs))
+
+# ====================================================================== 3. ribbons: embankments, bridges, track
+def ribbon(G,P,Q,m,keep=None):
+    """quads between two polylines; seen from the left-hand line P to the right-hand line Q it faces up"""
+    a,b,c,d=P[:-1],Q[:-1],Q[1:],P[1:]
+    if keep is not None: a,b,c,d=a[keep],b[keep],c[keep],d[keep]
+    G.quads(a,b,c,d,m)
+def loft(G,a,z,n,prof,mats,keep=None):
+    """profile [(offset to the right, height)] walked over the top from left to right; keep = {segment: mask}"""
+    P=[np.column_stack([a+n*np.reshape(o,(-1,1)),z+dz]) for o,dz in prof]
+    for i,m in enumerate(mats):
+        if m: ribbon(G,P[i],P[i+1],m,(keep or {}).get(i))
+def clean(c):
+    k=np.r_[True,np.hypot(*np.diff(c.xy,axis=0).T)>.02]; return c.xy[k],c.z[k]
+def surf(c): return {"main":"road_main","res":"road_res","ped":"granite_paving"}.get(kind(c.l),"road_svc") if c.net==VEH else {"steps":"setts","cycleway":"cycle_red","path":"dirtpath","bridleway":"dirtpath"}.get(c.cls,"tarpath")
+class Near:
+    """distance queries against chunk centre lines"""
+    def __init__(s,C): s.C=C; s.t=STRtree([c.line for c in C]) if C else None; s.w=np.array([c.w/2 for c in C]); s.id=np.array([id(c) for c in C])
+    def hit(s,p,own=None,pad=0.):
+        """True where a point lies on another chunk's surface (half width + pad)"""
+        r=np.zeros(len(p),bool)
+        if s.t is None or len(p)==0: return r
+        a,b=s.t.query(shapely.points(p),predicate="dwithin",distance=9+pad); d=shapely.distance(shapely.points(p[a]),s.t.geometries[b]); k=d<s.w[b]+pad
+        if own is not None: k&=s.id[b]!=id(own)
+        r[a[k]]=True; return r
+def raised(C,G):
+    """embankments ('e') and bridge decks ('b'); returns the footprint of the embankments"""
+    E=[c for c in C if c.st!="g"]; foot=[]
+    if not E: return None
+    x=np.concatenate([c.xy for c in E]); lo,hi=x.min(0)-40,x.max(0)+40
+    obs=[p for b in table("building") for p in polys(geom_xy(b["geometry"])) if lo[0]<p.bounds[2] and p.bounds[0]<hi[0] and lo[1]<p.bounds[3] and p.bounds[1]<hi[1]]
+    obs+=list(buf([c.line for c in C if c.st=="g" and c.net==VEH and c.len>6],[c.w/2+c.pw+.3 for c in C if c.st=="g" and c.net==VEH and c.len>6])); T=STRtree(obs)
+    up={n:Near([c for c in E if (c.net==RAIL)==(n==RAIL) and c.net!=FOOT]) for n in(VEH,RAIL)}; low=Near([c for c in C if c.st=="g" and c.net!=FOOT and c.len>4])
+    def free(p):
+        i,d=T.query_nearest(shapely.points(p),return_distance=True,all_matches=False); r=np.full(len(p),99.); r[i[0]]=d; return r
+    for j,c in enumerate(E):
+        a,z=clean(c)
+        if len(a)<2: continue
+        n=normals(a,False); z=z+(j%7)*.0015; hw=c.w/2+(c.pw if c.net==VEH else .35 if c.net==RAIL else .15); md=(a[1:]+a[:-1])/2; nm=(n[1:]+n[:-1])/2; others=up[RAIL if c.net==RAIL else VEH]; top=surf(c) if c.net!=RAIL else "rail_ballast"
+        inner=[others.hit(md+nm*s*(hw+.3),c,.35) for s in(-1,1)] if c.net!=FOOT else [np.zeros(len(md),bool)]*2
+        if c.net==VEH and c.pw>0: prof=[(-hw,.12),(-c.w/2,.12),(-c.w/2,0),(c.w/2,0),(c.w/2,.12),(hw,.12)]; mt=["pavement","kerb",top,"kerb","pavement"]; e=.12
+        else: prof=[(-hw,0),(hw,0)]; mt=[top]; e=0
+        loft(G,a,z,n,prof,mt)
+        if c.st=="e":
+            side=[]
+            for s in(-1,1):
+                p=a+n*s*hw; drop=np.maximum(z+e-(ground_z(p[:,0],p[:,1])-.25),.05); run=np.clip(np.minimum(free(p)-.3,1.55*drop),.04,None)
+                q=p+n*s*run[:,None]; low_=np.column_stack([q,ground_z(q[:,0],q[:,1])-.25]); hi_=np.column_stack([p,z+e]); steep=float(np.median(run/drop))<.75; big=float(drop.max())>.9
+                m="retaining" if steep and big else "embank" if c.net!=FOOT and not steep else "concrete"
+                ribbon(G,*((low_,hi_) if s<0 else (hi_,low_)),m); side.append(q)
+                if steep and c.net!=RAIL and big:                        # wall along the top of a retaining wall
+                    k=(drop[1:]>.9)&~inner[(s+1)//2]; o=s*hw; pr=[(o-.15,e-.02),(o-.15,e+1.05),(o+.15,e+1.05),(o+.15,e-.02)]; loft(G,a,z,n,pr,["retaining","kerb","retaining"],{0:k,1:k,2:k}) if c.net==VEH else rail_fence(G,a,z,n,o,k)
+            f=Polygon(np.vstack([side[0],side[1][::-1]])); foot.append(f if f.is_valid else f.buffer(0))
+        else:
+            dp=.45 if c.net==FOOT else 1.2 if c.net==RAIL else 1.7 if c.len>70 else 1.0; m="bridge_steel" if c.net!=VEH else "concrete"; H_=.12 if c.net==FOOT else 1.0 if c.net==VEH else .95; t=.12 if c.net==FOOT else .3
+            for s,inn in zip((-1,1),inner):
+                k=~inn; o=s*hw; q=s*(hw+t); pr=[(q,-dp),(q,e+H_),(o,e+H_),(o,e-.02)]; pr=pr if s<0 else pr[::-1]; loft(G,a,z,n,pr,[m]*3,{0:k,1:k,2:k})
+                if c.net==FOOT: rail_fence(G,a,z+H_,n,s*(hw+.05),k)
+            loft(G,a,z,n,[(hw+t,-dp),(-hw-t,-dp)],["concrete_dark" if c.net==VEH else m])
+            s_=_cum(a); at=lambda v:(np.array([np.interp(v,s_,a[:,0]),np.interp(v,s_,a[:,1])]),float(np.interp(v,s_,z)))
+            def block(v,wd,th,m_):
+                p,zz=at(v); i=min(max(np.searchsorted(s_,v)-1,0),len(a)-2); d=(a[i+1]-a[i]); d=d/np.hypot(*d); r=np.array([d[1],-d[0]]); zb=min(float(ground_z(*p)),BAY_Z)-2.5 if zz-dp-float(ground_z(*p))<30 else 0; zt=zz-dp+.05
+                if zt-float(ground_z(*p))<.6 and th<1.2: return
+                q=np.array([p+d*u*th/2+r*w_*wd for u,w_ in((-1,-1),(-1,1),(1,1),(1,-1))]); B=np.column_stack([q,np.full(4,zb)]); A=np.column_stack([q,np.full(4,zt)]); i=np.arange(4); k=(i+1)%4; G.quads(B[i],B[k],A[k],A[i],m_)
+            ends=network.deg
+            for v,nd in((.4,c.n[0]),(s_[-1]-.4,c.n[-1])):
+                if any(q in(0,1) for _,_,q in chunks.adj[nd]) and s_[-1]>3: block(v,hw+t,1.3,"retaining" if c.net!=VEH else "concrete")
+            if s_[-1]>30:
+                k=int(s_[-1]//(24 if c.net==VEH else 20)); vs=np.linspace(0,s_[-1],k+2)[1:-1]; ps=np.array([at(v)[0] for v in vs]); bad=low.hit(ps,c,1.6)
+                for v,b in zip(vs,bad):
+                    if not b: block(v,hw*(.62 if c.net==VEH else .7 if c.net==RAIL else .3),1.1 if c.net!=FOOT else .5,"concrete" if c.net!=RAIL else "retaining")
+    # round the joints between raised pieces
+    seen=set(); th=np.linspace(0,2*np.pi,17)[:-1]; ring=np.column_stack([np.cos(th),np.sin(th)]); fan=np.array([(0,i,i+1) for i in range(1,15)])
+    for c in E:
+        if c.net==RAIL: continue
+        for nd,p,zz in((c.n[0],c.xy[0],c.z[0]),(c.n[-1],c.xy[-1],c.z[-1])):
+            if (nd,c.net) in seen or network.deg[nd]<2: continue
+            seen.add((nd,c.net)); G.add(np.column_stack([p+ring*(c.w/2-.05),np.full(16,zz-.004)]),fan,surf(c))
+    return shapely.union_all(np.array(foot,object)) if foot else None
+def rail_fence(G,a,z,n,o,keep):
+    """handrail with posts along one side of a path"""
+    for h in(.55,1.05): loft(G,a,z,n,[(o-.03,h-.03),(o-.03,h+.03),(o+.03,h+.03),(o+.03,h-.03),(o-.03,h-.03)],["galv"]*4,{i:keep for i in range(4)})
+    s=_cum(a); v=np.arange(.2,s[-1],2.2); i=np.clip(np.searchsorted(s,v)-1,0,len(a)-2); v,i=v[keep[i]],i[keep[i]]
+    if len(v)==0: return
+    P=np.column_stack([np.interp(v,s,a[:,0]),np.interp(v,s,a[:,1])]); N=np.column_stack([np.interp(v,s,n[:,0]),np.interp(v,s,n[:,1])]); Z=np.interp(v,s,z); posts(G,P+N*o,Z,1.05,.03,"galv")
+def posts(G,p,z,h,r,m):
+    q=[p+np.array(d)*r for d in((-1,-1),(1,-1),(1,1),(-1,1))]; lo=[np.column_stack([v,z]) for v in q]; hi=[np.column_stack([v,z+h]) for v in q]
+    for i in range(4): j=(i+1)%4; G.quads(lo[i],lo[j],hi[j],hi[i],m)
+    G.quads(*hi,m)
+def track(C,G):
+    """ballast and rails for every line; returns sleeper positions and headings"""
+    S=[]
+    for j,c in enumerate(C):
+        if c.net!=RAIL: continue
+        a,z=clean(c)
+        if len(a)<2: continue
+        n=normals(a,False); z=z+(j%7)*.0015
+        if c.st=="g": loft(G,a,z,n,[(-2.75,-.5),(-1.8,0),(1.8,0),(2.75,-.5)],["rail_ballast"]*3)
+        for g in(-.7525,.7525): loft(G,a,z,n,[(g-.036,.05),(g-.036,.2),(g+.036,.2),(g+.036,.05)],["rail_steel","rail_top","rail_steel"])
+        s=_cum(a); v=np.arange(.33,s[-1],.65); i=np.clip(np.searchsorted(s,v)-1,0,len(a)-2); d=(a[i+1]-a[i]); S.append(np.column_stack([np.interp(v,s,a[:,0]),np.interp(v,s,a[:,1]),np.interp(v,s,z),np.arctan2(d[:,1],d[:,0])]))
+    return np.concatenate(S) if S else np.zeros((0,4))
+def platforms(C,G,box):
+    R=[c for c in C if c.net==RAIL]; H=holes()
+    if not R: return
+    pt=np.concatenate([c.xy for c in R]); pz=np.concatenate([c.z for c in R]); T=cKDTree(pt)
+    for r in table("infrastructure"):
+        if r["class"]!="platform": continue
+        g=geom_xy(r["geometry"]); g=g.buffer(1.6,cap_style="flat") if "Line" in g.geom_type else g
+        for p in polys(g):
+            c=p.representative_point()
+            if not box.contains(c) or (H is not None and H.contains(c)): continue
+            d,i=T.query((c.x,c.y))
+            if d>40: continue
+            z=float(pz[i])+1.1; V,F=tri([p.buffer(-.55)]); G.add(np.column_stack([V,np.full(len(V),z)]),F,"pavement_tar"); V,F=tri(polys(p.difference(p.buffer(-.55)))); G.add(np.column_stack([V,np.full(len(V),z)]),F,"kerb")
+            q=polys(p.buffer(-.62).difference(p.buffer(-.74))); V,F=tri(q); G.add(np.column_stack([V,np.full(len(V),z+.012)]),F,"mark_white")
+            for a in rings(p,10): lo=ground_z(a[:,0],a[:,1])-.6; ribbon(G,np.column_stack([a,np.full(len(a),z)]),np.column_stack([a,np.minimum(lo,z-1.2)]),"retaining")
+
+# ====================================================================== 4. ground-level streets
+def tile(C,box,cut,star,H):
+    """everything on the ground in one tile"""
+    G=Geo("t"); near=[c for c in C if c.bb[0]<box.bounds[2]+60 and c.bb[2]>box.bounds[0]-60 and c.bb[1]<box.bounds[3]+60 and c.bb[3]>box.bounds[1]-60]
+    if not any(c.st=="g" and c.net!=RAIL for c in near): return G
+    S=surfaces(near,box,cut,star)
+    for k,m,o in(("main","road_main",.30),("res","road_res",.30),("svc","road_svc",.30),("ped","granite_paving",.31),("pave","pavement",.42),("foot","tarpath",.24),("cycle","cycle_red",.24),("path","dirtpath",.22),("steps","setts",.26)): lay(G,S[k],ground(o),m)
+    pv=S["pave"]; shapely.prepare(pv); shapely.prepare(S["zone"])
+    def lines(L):
+        for g in L:
+            for q in shapely.get_parts(shapely.line_merge(g) if g.geom_type=="MultiLineString" else g):
+                if q.geom_type=="LineString" and q.length>.05: yield shapely.get_coordinates(q)
+    for a in lines(S["kerbline"]):
+        n=normals(a,False); m=(a[1:]+a[:-1])/2+(n[1:]+n[:-1])/2*.22; k=shapely.contains_xy(pv,m[:,0],m[:,1])
+        if k.any(): z=ground_z(a[:,0],a[:,1]); A=np.column_stack([a,z+.29]); T=np.column_stack([a,z+.425]); q=a+n*.125; O=np.column_stack([q,ground_z(q[:,0],q[:,1])+.425]); ribbon(G,A,T,"kerb",k); ribbon(G,T,O,"kerb",k)
+    for a in lines(S["edge"]):
+        n=normals(a,False); m=(a[1:]+a[:-1])/2-(n[1:]+n[:-1])/2*.15; k=shapely.contains_xy(pv,m[:,0],m[:,1]); z=ground_z(a[:,0],a[:,1])
+        for h,w in((.42,k),(.305,~k)): ribbon(G,np.column_stack([a,z+h]),np.column_stack([a+n*.03,z-.1]),"kerb" if h>.4 else "road_svc",w)
+    for a in lines(S["footedge"]): z=ground_z(a[:,0],a[:,1]); ribbon(G,np.column_stack([a,z+.24]),np.column_stack([a+normals(a,False)*.12,z-.05]),"tarpath")
+    return G
+
+# ====================================================================== 5. markings
+class Path2:
+    """a chunk's centre line with arc length, for offsets and dashes"""
+    def __init__(s,a,z=None): s.a=a; s.s=_cum(a); s.n=normals(a,False); s.z=z; s.L=s.s[-1]
+    def at(s,v,o=0.):
+        P=np.column_stack([np.interp(v,s.s,s.a[:,0]),np.interp(v,s.s,s.a[:,1])]); N=np.column_stack([np.interp(v,s.s,s.n[:,0]),np.interp(v,s.s,s.n[:,1])]); return P+N*np.reshape(o,(-1,1))
+    def h(s,p,v): return ground_z(p[:,0],p[:,1])+.36 if s.z is None else np.interp(v,s.s,s.z)+.02
+    def dash(s,G,o,w,v0,v1,m):
+        """painted rectangles from arc length v0 to v1 at offset o"""
+        if len(v0)==0: return
+        c=[(s.at(v,o+d*w/2),v) for v,d in((v0,-1),(v0,1),(v1,1),(v1,-1))]; G.quads(*[np.column_stack([p,s.h(p,v)]) for p,v in c],m)
+def _spans(L,step,mark,gaps):
+    v=np.arange(step*.3,L-mark*.5,step); e=np.minimum(v+mark,L); k=np.ones(len(v),bool)
+    for a,r in gaps: k&=(e<a-r)|(v>a+r)
+    return v[k],e[k]
+def _solid(L,gaps,st=8.):
+    cut=[0.]; out=[]
+    for a,r in sorted(gaps): out.append((cut[-1],a-r)); cut.append(max(cut[-1],a+r))
+    out.append((cut[-1],L)); V=[]
+    for a,b in out:
+        if b-a>1: t=np.linspace(a,b,max(2,int((b-a)/st)+2)); V+=list(zip(t[:-1],t[1:]))
+    V=np.array(V).reshape(-1,2); return V[:,0],V[:,1]
+def markings(C,star,G):
+    deg=network.deg; inner=lambda p:np.hypot(p[0],p[1]-300)
+    for c in C:
+        if c.net!=VEH: continue
+        k=kind(c.l)
+        if k not in("main","res"): continue
+        a,z=clean(c)
+        if len(a)<2 or c.len<4: continue
+        P=Path2(a,None if c.st=="g" else z); s=_cum(c.xy); gaps=[];gm=[]
+        for i,nd in enumerate(c.n):
+            if nd in star:
+                A=star[nd]; r=max(d.w/2 for d,_ in A)+3.5; gaps.append((s[i],r))
+                if sum(kind(d.l)=="main" for d,_ in A)>=3 or k=="res": gm.append((s[i],r+1.5))
+        fast=c.l.speed>=50; ow=c.l.oneway
+        if k=="main" and c.w>5.4:
+            if not ow: P.dash(G,0.,.1,*_spans(P.L,6,2 if c.l.speed<40 else 3,gm),"mark_white")
+            elif c.w>=7: P.dash(G,0.,.1,*_spans(P.L,9,2,gm),"mark_white")
+        if fast or (k=="main" and c.pw==0 and c.w>6):
+            for o in(-1,1): P.dash(G,o*(c.w/2-.35),.15,*_solid(P.L,gaps),"mark_white")
+        elif inner(a[len(a)//2])<(1500 if k=="main" else 900) and c.st=="g":
+            for o in(-1,1):
+                for q in(.22,.42): P.dash(G,o*(c.w/2-q),.07,*_solid(P.L,gaps),"mark_yellow")
+    rank={"main":2,"res":1}
+    for nd,A in star.items():                       # give-way lines on the minor arms
+        u=[]
+        for d,xy in A:
+            s=_cum(xy); e=min(8,s[-1]); q=np.array([np.interp(e,s,xy[:,0]),np.interp(e,s,xy[:,1])])-xy[0]; u.append(q/(np.hypot(*q)+1e-9))
+        best=min(((u[i]@u[j]-1.2*(rank[kind(A[i][0].l)]+rank[kind(A[j][0].l)])-.4*(A[i][0].l.name==A[j][0].l.name),i,j) for i in range(len(A)) for j in range(i)),default=None)
+        if best is None: continue
+        _,i,j=best; R=max(A[i][0].w,A[j][0].w)/2
+        for m,(d,xy) in enumerate(A):
+            if m in(i,j) or _cum(xy)[-1]<R+6: continue
+            P=Path2(xy[np.r_[True,np.hypot(*np.diff(xy,axis=0).T)>.02]]); sn=max(abs(u[i][0]*u[m][1]-u[i][1]*u[m][0]),.5); v=(R+.25)/sn; o1=d.w/2-.25; os=np.arange(-o1 if d.l.oneway else .1,o1-.4,.9)
+            if d.l.oneway and np.array_equal(xy[0],d.xy[0]): continue                     # leaving the junction only
+            for r in(0,.45): P_=np.full(len(os),v+r); qs=[(P.at(P_+f,os+g),P_) for f,g in((0,0),(0,.6),(.2,.6),(.2,0))]; G.quads(*[np.column_stack([p,P.h(p,w)]) for p,w in qs],"mark_white")
+            if not d.l.oneway: v0=np.arange(v+1.2,min(v+14,P.L-3),6.); P.dash(G,0.,.1,v0,np.minimum(v0+4,P.L),"mark_white")
+def crossings(C,star,G,box):
+    """zebras with beacons, signal crossings with studs, stop lines and signal heads; returns the poles (x,y,z,heading)"""
+    R=[c for c in C if c.net==VEH and c.st=="g" and kind(c.l) in("main","res")]; H=holes(); sig=[];bel=[]
+    if not R: return sig,bel
+    T=STRtree([c.line for c in R]); nodes=np.array([network.xy[n] for n in star]) if star else np.zeros((0,2)); NT=cKDTree(nodes) if len(nodes) else None
+    for r in table("infrastructure"):
+        if r["class"] not in("crossing","traffic_signals"): continue
+        g=geom_xy(r["geometry"]); p=np.array([g.x,g.y])
+        if not box.contains(g) or (H is not None and H.contains(g)): continue
+        i,d=T.query_nearest(g,return_distance=True,all_matches=False)
+        if len(i)==0 or d[0]>4: continue
+        c=R[i[0]]; a,_=clean(c)
+        if len(a)<2: continue
+        P=Path2(a); v=float(c.line.line_locate_point(g)); tg=dict(r["source_tags"] or []); hw=c.w/2; i=min(max(np.searchsorted(P.s,v)-1,0),len(a)-2); dv=a[i+1]-a[i]; yaw=math.atan2(dv[1],dv[0]); D=NT.query(p)[0] if NT else 99
+        if r["class"]=="crossing":
+            mk=" ".join((tg.get("crossing",""),tg.get("crossing:markings",""),tg.get("crossing_ref","")))
+            if D<hw+1 or v<2 or v>P.L-2: continue
+            if "zebra" in mk or tg.get("crossing")=="marked":
+                o=np.arange(-hw+.25,hw-.5,1.1); q=[(P.at(np.full(len(o),v+f),o+e),np.full(len(o),v)) for f,e in((-1.3,0),(-1.3,.55),(1.3,.55),(1.3,0))]; G.quads(*[np.column_stack([x,P.h(x,w)]) for x,w in q],"mark_white")
+                for s in(-1,1): e=P.at(np.array([v+s*1.7]),s*(hw+.5))[0]; bel.append((*e,float(ground_z(*e))+.42,yaw))
+            elif "signals" in mk or "pelican" in mk or "puffin" in mk or "toucan" in mk:
+                for f in(-1.4,1.4): o=np.arange(-hw+.3,hw-.2,.5); q=[(P.at(np.full(len(o),v+f+x),o+y),np.full(len(o),v)) for x,y in((-.06,-.06),(-.06,.06),(.06,.06),(.06,-.06))]; G.quads(*[np.column_stack([x,P.h(x,w)]) for x,w in q],"mark_white")
+                for s in(-1,1):
+                    e=P.at(np.array([v-s*2.0]),-s*(hw+.45))[0]; sig.append((*e,float(ground_z(*e))+.42,yaw if s>0 else yaw+pi))
+                    if s>0 or not c.l.oneway: o=np.array([-hw+.2 if s>0 or c.l.oneway else .05]); w=(hw*2-.4) if c.l.oneway else hw-.25; q=[(P.at(np.array([v-s*2.9+x]),o+y),np.array([v])) for x,y in((-.12,0),(-.12,w),(.12,w),(.12,0))]; G.quads(*[np.column_stack([x,P.h(x,w_)]) for x,w_ in q],"mark_white")
+        elif 3<D<32:
+            t=nodes[NT.query(p)[1]]-p; s=1 if t@dv>0 else -1; w=hw*2-.4 if c.l.oneway else hw-.25; o=np.array([-hw+.2 if s>0 or c.l.oneway else .05]); q=[(P.at(np.array([v+x]),o+y),np.array([v])) for x,y in((-.15,0),(-.15,w),(.15,w),(.15,0))]; G.quads(*[np.column_stack([x,P.h(x,w_)]) for x,w_ in q],"mark_white")
+            e=P.at(np.array([v+s*1.0]),-s*(hw+.45))[0]; sig.append((*e,float(ground_z(*e))+.42,yaw if s>0 else yaw+pi))
+    return sig,bel
+
+# ====================================================================== 6. vehicles and street furniture (linked instances)
+def vehicle(kind_):
+    """road vehicle facing +X, built from cross-sections: painted body, set-in glazing, wheels, lamps, UK plates"""
+    import trees as TR
+    mb=MB("proto_"+kind_); paint=TR.rampmat("car_paint",[(58,60,64),(24,25,27),(196,197,196),(140,144,148),(44,58,88),(104,108,112),(116,34,34),(30,32,36),(206,206,203),(70,84,100),(78,80,82),(52,66,58)],.28,7.7); gl=mat("car_glass",(22,26,30),.08,.0,kind="plain"); dk=mat("car_dark",(26,26,28),.75,0,kind="plain"); al=mat("car_alloy",(150,152,155),.35,.7,kind="plain")
+    wh=mat("van_white",(204,205,203),.35,0,kind="plain"); hl=mat("car_lamp",(214,218,220),.1,0,kind="plain"); rl=mat("car_rear",(120,20,20),.25,0,kind="plain"); py=mat("plate_yellow",(196,164,60),.5,0,kind="plain"); pw=mat("plate_white",(206,206,200),.5,0,kind="plain")
+    # stations: x, half width, underside, shoulder, roof height, roof half width; G = greenhouse from station i to i+1 glazed on top
+    if kind_=="car_hatch": W=[(2.03,.62,.30,.58,0,0),(1.95,.80,.20,.70,0,0),(1.45,.88,.18,.86,0,0),(.98,.89,.18,.96,0,0),(.20,.89,.18,.98,1.42,.60),(-.55,.89,.18,.99,1.47,.61),(-1.40,.88,.18,1.0,1.42,.58),(-1.88,.86,.20,1.02,0,0),(-2.02,.80,.26,.92,0,0)]; ax=(1.28,-1.28); r=.315
+    elif kind_=="car_saloon": W=[(2.32,.62,.30,.58,0,0),(2.22,.82,.20,.70,0,0),(1.60,.90,.18,.84,0,0),(1.02,.91,.18,.93,0,0),(.25,.91,.18,.95,1.40,.58),(-.60,.91,.18,.96,1.44,.59),(-1.20,.90,.18,.97,1.38,.56),(-1.85,.89,.18,.98,0,0),(-2.26,.84,.22,.94,0,0),(-2.34,.74,.30,.84,0,0)]; ax=(1.42,-1.36); r=.325
+    elif kind_=="car_suv": W=[(2.20,.70,.38,.74,0,0),(2.12,.86,.28,.88,0,0),(1.60,.93,.26,1.02,0,0),(1.10,.94,.26,1.10,0,0),(.40,.94,.26,1.12,1.62,.66),(-.55,.94,.26,1.13,1.67,.67),(-1.75,.93,.26,1.14,1.62,.65),(-2.08,.91,.28,1.15,0,0),(-2.20,.84,.36,1.02,0,0)]; ax=(1.36,-1.34); r=.36
+    elif kind_=="van": W=[(2.65,.72,.38,.80,0,0),(2.55,.92,.26,.98,0,0),(2.15,.98,.24,1.18,0,0),(1.55,.99,.24,1.25,1.98,.82),(.75,.99,.24,1.28,2.18,.88),(-2.60,.99,.24,1.28,2.18,.88),(-2.68,.97,.26,1.26,2.12,.86)]; ax=(1.72,-1.62); r=.34; paint=TR.rampmat("van_paint",[(204,205,203),(200,201,200),(70,74,80),(206,206,203),(150,154,158),(40,50,74)],.35,3.3)
+    if kind_!="bus":
+        S=[]
+        for x,h,b,s,z,rw in W: t=z or s; q=rw or h*.86; S.append([(x,h*.93,b),(x,h,b+.17),(x,h,(b+s)/2+.05),(x,h*.975,s),(x,q,t-(.03 if z else -.01)),(x,q*.8,t+(.02 if z else .03))])
+        for i in range(len(S)-1):
+            A,B=S[i],S[i+1]; za,zb=W[i][4],W[i+1][4]; cab=bool(za or zb); side=gl if cab and not(kind_=="van" and W[i][0]<.8) else paint; roof=gl if (bool(za)!=bool(zb)) else paint
+            for sd in(1,-1):
+                v=lambda p:(p[0],p[1]*sd,p[2])
+                for j in range(5): m=(dk if j==0 else side if j==3 else roof if j==4 and roof==gl else paint); q=[v(A[j]),v(A[j+1]),v(B[j+1]),v(B[j])]; mb.add(q if sd>0 else q[::-1],[(0,1,2,3)],m)
+            q=[(A[5][0],A[5][1],A[5][2]),(A[5][0],-A[5][1],A[5][2]),(B[5][0],-B[5][1],B[5][2]),(B[5][0],B[5][1],B[5][2])]; mb.add(q,[(0,1,2,3)],roof)
+            q=[(A[0][0],A[0][1],A[0][2]),(A[0][0],-A[0][1],A[0][2]),(B[0][0],-B[0][1],B[0][2]),(B[0][0],B[0][1],B[0][2])]; mb.add(q[::-1],[(0,1,2,3)],dk)
+        for P,fl in((S[0],0),(S[-1],1)): R=[(x,y,z) for x,y,z in P]+[(x,-y,z) for x,y,z in P[::-1]]; mb.add(R if fl==0 else R[::-1],[tuple(range(12))],paint if kind_!="van" or fl==0 else paint)
+        for i in range(len(S)-1):                                # pillars and roof rails
+            if W[i][4] or W[i+1][4]:
+                for sd in(1,-1): mb.beam((S[i][4][0],S[i][4][1]*sd,S[i][4][2]),(S[i+1][4][0],S[i+1][4][1]*sd,S[i+1][4][2]),.03,paint,5)
+            if W[i][4] and 0<i<len(S)-1:
+                for sd in(1,-1): mb.beam((S[i][3][0]-.02,S[i][3][1]*sd,S[i][3][2]),(S[i][4][0]-.02,S[i][4][1]*sd,S[i][4][2]),.03,dk if i>4 else paint,4)
+        L0,L1=W[1],W[-2]; mb.box(W[0][0]-.02,0,(W[0][2]+W[0][3])/2-.02,.05,W[0][1]*1.35,.16,dk); mb.box(W[0][0]+.0,0,W[0][2]+.04,.05,.52,.11,pw); mb.box(W[-1][0]-.0,0,(W[-1][2]+W[-1][3])/2+.05,.05,.52,.11,py)
+        for sd in(1,-1): mb.box(L0[0]-.02,sd*L0[1]*.80,L0[3]-.12,.22,L0[1]*.36,.13,hl); mb.box(L1[0]-.06,sd*L1[1]*.86,L1[3]-.28,.16,L1[1]*.3,.22,rl); mb.box(W[3][0]-.25,sd*(W[3][1]+.09),W[3][3]+.02,.14,.18,.13,paint)
+        hwm=max(w[1] for w in W)
+    else:                                                       # 10.5 m double-decker in the local green
+        gr=mat("bus_green",(58,104,74),.35,0,kind="plain"); cr=mat("bus_cream",(200,192,164),.4,0,kind="plain"); mb.box(0,0,.32,10.5,2.5,.72,gr); mb.box(0,0,1.04,10.4,2.44,1.0,gl); mb.box(0,0,2.04,10.5,2.5,.55,cr); mb.box(-.05,0,2.59,10.3,2.44,.95,gl); mb.box(-.05,0,3.54,10.3,2.46,.66,gr); mb.box(-.1,0,4.2,9.8,2.2,.08,cr); r=.48; ax=(2.75,-3.0); hwm=1.25
+        for x in np.arange(-5.1,5.2,1.7):
+            for sd in(1,-1): mb.box(x,sd*1.235,1.04,.09,.06,1.0,gr); mb.box(x,sd*1.235,2.59,.09,.06,.95,gr)
+        mb.box(5.24,0,2.12,.06,1.7,.38,dk); mb.box(4.2,1.25,.38,1.1,.05,1.75,gl); [mb.box(5.22,sd*.95,.62,.1,.36,.2,hl) for sd in(1,-1)]; [mb.box(-5.22,sd*1.05,.9,.1,.2,.4,rl) for sd in(1,-1)]; mb.box(-5.24,0,.55,.05,.55,.12,py); mb.box(5.26,0,.5,.05,.55,.12,pw)
+    for x in ax:
+        for sd in(1,-1):
+            y=sd*hwm; n=16; c=[(math.cos(2*pi*i/n),math.sin(2*pi*i/n)) for i in range(n)]
+            def disc(rad,yy,m): V=[(x+rad*u,yy,r+rad*w) for u,w in c]; mb.add(V if sd<0 else V[::-1],[tuple(range(n))],m)
+            disc(r*1.17,y+sd*.004,dk); disc(r,y+sd*.022,"black_metal"); disc(r*.66,y+sd*.03,al); disc(r*.2,y+sd*.036,dk)
+            A=[(x+r*u,y+sd*.022,r+r*w) for u,w in c]; B=[(x+r*u,y-sd*.22,r+r*w) for u,w in c]
+            for i in range(n): k=(i+1)%n; q=[A[i],A[k],B[k],B[i]]; mb.add(q if sd<0 else q[::-1],[(0,1,2,3)],"black_metal")
+    return TR.hidden(mb)
+def signal():                                                     # traffic light on a 3.4 m pole; traffic travelling +X looks at it
+    import trees as TR
+    mb=MB("proto_signal"); g="black_metal"; mb.frustum(0,0,-.3,3.3,.057,.057,g,8); mb.box(-.02,0,2.35,.2,.32,.95,g); mb.box(.0,0,2.28,.03,.46,1.1,g)
+    for z,c in((3.1,(170,36,30)),(2.82,(70,52,22)),(2.54,(22,60,40))): mb.box(-.13,0,z-.09,.03,.19,.19,mat(f"signal_{c[0]}",c,.3,0,kind="plain")); mb.box(-.19,0,z+.1,.14,.22,.02,g)
+    mb.box(0,.12,1.0,.14,.1,.24,mat("plate_yellow",(196,164,60),.5,0,kind="plain")); return TR.hidden(mb)
+def beacon():
+    import trees as TR
+    mb=MB("proto_beacon"); 
+    for i in range(6): mb.frustum(0,0,-.2+i*.42,.22+i*.42,.045,.045,"black_metal" if i%2 else mat("beacon_white",(206,206,203),.5,0,kind="plain"),8,caps=False)
+    am=mat("beacon_amber",(206,130,40),.35,0,kind="plain"); T=[(.17*math.cos(a),2.5+.17*math.sin(a)) for a in np.linspace(-1.5,1.5,7)]
+    for (r0,z0),(r1,z1) in zip(T,T[1:]): mb.frustum(0,0,z0,z1,r0,r1,am,12,caps=False); return TR.hidden(mb)
+def sleeper():
+    import trees as TR
+    mb=MB("proto_sleeper"); mb.box(0,0,-.06,.26,2.55,.125,rmat("sleeper")); return TR.hidden(mb)
+def put(name,proto,P,col,rot=None):
+    """P: rows of x,y,z,heading"""
+    import trees as TR
+    if len(P)==0: return
+    P=np.asarray(P,float); k=np.zeros((len(P),3)); k[:,2]=P[:,3]; TR.instancer(name,proto,P[:,:3],np.ones((len(P),3)),k,col)
+def traffic(C,star,box):
+    """parked cars along the terraces and in car-park bays, moving traffic keeping left; -> {vehicle: rows}"""
+    r=np.random.default_rng(11); H=holes(); out=defaultdict(list)
+    bl=[geom_xy(b["geometry"]).centroid for b in table("building")]; BT=cKDTree(np.array([(p.x,p.y) for p in bl])); cars=("car_hatch","car_saloon","car_suv","van"); allc=Near([c for c in C if c.net==VEH and kind(c.l) in("main","res","svc")])
+    def add(P,pr):
+        k=r.choice(len(pr),len(P),p=pr)
+        for i,n in enumerate(cars): out[n].append(P[k==i])
+    for c in C:
+        if c.net!=VEH or c.len<12: continue
+        k=kind(c.l); a,z=clean(c); g=c.st=="g"
+        if len(a)<2: continue
+        P=Path2(a,None if g else z); s=_cum(c.xy); gaps=[(s[i],max(d.w/2 for d,_ in star[n])+6.5) for i,n in enumerate(c.n) if n in star]+[(0,3),(P.L,3)]
+        if k=="res" and g and c.w>=4.8:
+            for sd in((-1,1) if c.w>=5.8 else (r.choice((-1,1)),)):
+                v=np.arange(3.,P.L-2,5.7); v=v+r.uniform(-.35,.35,len(v)); q=P.at(v,sd*(c.w/2-.98)); den=np.array([len(x) for x in BT.query_ball_point(q,26)]); ok=r.random(len(v))<np.where(den>=7,.72,np.where(den>=4,.3,.08))
+                for x,rr in gaps: ok&=abs(v-x)>rr
+                ok&=~allc.hit(q,c,1.2); v,q=v[ok],q[ok]
+                if len(v)==0: continue
+                d=P.at(v+.5)-P.at(v-.5); yaw=np.arctan2(d[:,1],d[:,0])+np.where(r.random(len(v))<(.85 if sd<0 else .15),0,pi)+r.normal(0,.02,len(v)); add(np.column_stack([q,ground_z(q[:,0],q[:,1])+.31,yaw]),[.44,.2,.27,.09])
+        elif k=="main" or (k=="res" and c.w<4.8):
+            gp=26 if c.cls=="trunk" else 42 if c.cls=="primary" else 70; lanes=[(-c.w/4,0),(c.w/4,0 if c.l.oneway else pi)] if c.w>6.4 or not c.l.oneway else [(0,0)]
+            for o,h in lanes:
+                v=np.cumsum(r.exponential(gp,int(P.L/gp*2)+3)+8); v=v[v<P.L-3]
+                if len(v)==0: continue
+                q=P.at(v,o); d=P.at(v+.5)-P.at(v-.5); yaw=np.arctan2(d[:,1],d[:,0])+h; X=np.column_stack([q,(P.h(q,v)-(.05 if g else .015)),yaw]); bus=(r.random(len(v))<.05)&(c.l.speed<=40)&(c.w>6.4); out["bus"].append(X[bus]); add(X[~bus],[.42,.22,.24,.12])
+    for q in table("infrastructure"):
+        if q["class"]!="parking_space" or (q["level"] or 0)!=0: continue
+        g=geom_xy(q["geometry"])
+        if "Polygon" not in g.geom_type or not 7<g.area<30 or not box.contains(g.centroid): continue
+        if r.random()<.62: _,_,lx,ly,an=obb(g); an=an if lx>=ly else an+pi/2; p=g.centroid; add(np.array([[p.x,p.y,float(ground_z(p.x,p.y))+.32,an+(pi if r.random()<.4 else 0)]]),[.44,.2,.27,.09])
+    res={}
+    for n,v in out.items():
+        P=np.concatenate(v) if v else np.zeros((0,4))
+        if len(P): k=shapely.contains_xy(box,P[:,0],P[:,1]); k&=~shapely.contains_xy(H,P[:,0],P[:,1]) if H is not None else True; P=P[k]
+        res[n]=P
+    return res
+
+def build(col,crop=None):
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); t0=time.time(); say=lambda s:print(f"  roads {time.time()-t0:6.1f}s {s}",flush=True)
+    box=_box() if crop is None else sbox(*crop).intersection(_box()); H=holes(); C=chunks(); star=star_arms(C)
+    for c in C: c.bb=(*c.xy.min(0),*c.xy.max(0))
+    if crop is not None: b=box.buffer(60).bounds; C=[c for c in C if c.bb[0]<b[2] and c.bb[2]>b[0] and c.bb[1]<b[3] and c.bb[3]>b[1]]; ids={id(c) for c in C}; star={n:A for n,A in star.items() if box.buffer(30).contains(shapely.points(network.xy[n]))}
+    say(f"{len(C)} chunks"); _rough(); keep=box if H is None else box.difference(H); shapely.prepare(keep)
+    def done(G,cull=True):
+        if cull:
+            for i in range(len(G.F)): V=G.V[i]; F=G.F[i]; o=F.min() if len(F) else 0; base=sum(len(v) for v in G.V[:i]); c=V[F-base].mean(1); k=shapely.contains_xy(keep,c[:,0],c[:,1]); G.F[i]=F[k]; G.M[i]=G.M[i][k]
+        n=G.tris(); G.finish(col); return n
+    N=0; G=Geo("roads_raised"); cut=raised(C,G); N+=done(G); say(f"raised {N}"); G=Geo("roads_track"); S=track(C,G); platforms(C,G,box); N+=done(G); say("track")
+    if len(S): S=S[shapely.contains_xy(keep,S[:,0],S[:,1])]; put("roads_sleepers",sleeper(),S,col)
+    if cut is not None: shapely.prepare(cut)
+    Ts=tiles(crop); R=pmap(lambda b:tile(C,b,cut,star,H),Ts); say("surfaces"); groups=defaultdict(list)
+    for b,g in zip(Ts,R): c=b.centroid; groups[(int(c.x//1600),int(c.y//1600))].append(g)
+    for k,L in groups.items():
+        M_=Geo(f"roads_{k[0]}_{k[1]}")
+        for g in L:
+            for V,F,m in zip(g.V,g.F,g.M):
+                if len(F): b=F.min(); M_.add(V,F-b_off(g,V),g.mats[int(m[0])])
+        N+=done(M_,False)
+    say("streets"); G=Geo("roads_markings"); markings(C,star,G); sig,bel=crossings(C,star,G,box); N+=done(G); say("markings")
+    put("roads_signals",signal(),sig,col); put("roads_beacons",beacon(),bel,col); n=0
+    for k,P in traffic(C,star,box).items():
+        if len(P): put("roads_"+k,vehicle(k),P,col); n+=len(P)
+    say(f"done: {N} triangles, {n} vehicles, {len(sig)} signals"); return N
+def b_off(g,V):
+    o=0
+    for v in g.V:
+        if v is V: return o
+        o+=len(v)

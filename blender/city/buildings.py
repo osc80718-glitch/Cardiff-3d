@@ -784,7 +784,7 @@ def facades(E, F):
     L = np.linalg.norm(q-p,axis=1); d = (q-p)/L[:,None]; nn = np.stack([d[:,1],-d[:,0]],1); K = np.arange(len(L)); P = lambda k,u,z,w=0: V3(p[k]+d[k]*np.asarray(u)[...,None]-nn[k]*(np.asarray(w)*np.ones(len(k)))[...,None],z)
     def rep(k, n):
         """repeat edges k n times each -> (edge index, running number)"""
-        r = np.repeat(k,n); return r, np.arange(len(r))-np.repeat(np.r_[0,np.cumsum(n)[:-1]],n)
+        r = np.repeat(k,n); return r, np.arange(len(r))-np.repeat(np.r_[0,np.cumsum(n)[:-1]][:len(n)],n)
     fz = lambda k,f: np.where(f==0,f0[k],f0[k]+gf[k]+(f-1)*fh[k]); fht = lambda k,f: np.where(f==0,gf[k],fh[k])
     E.wall(p,q,zb,f0,wall,t); body = f0+gf+(nf-1)*fh; k = K[(zt-body>.02)&(S!=STY["shed"])&(S!=STY["blank"])&(S!=STY["church"])]; E.wall(p[k],q[k],body[k],zt[k],wall[k],t[k])
     # ---- shop and lobby ground floors
