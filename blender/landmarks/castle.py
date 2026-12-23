@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import *
 from shapely.geometry import Point
 from shapely.ops import unary_union, substring
-import random
+import random, shapely.affinity
 
 G = 12.3
 # ---- castle materials: name -> (sRGB, roughness, metallic, texture kind)
@@ -320,14 +320,14 @@ def build_ground(col):
     mb=CB("castle_moat"); wz=min(base_z(outer)-.6,G-1.3); RX=random.Random(4)
     for poly,sgn in((outer,-1),(inner,1)):
         e=shapely.geometry.polygon.orient(poly,1.0).segmentize(1.4).exterior; a=np.asarray(e.coords)[:-1]; n=len(a); rows=[]
-        for k,(off,dz) in enumerate(((0,None),(.7,.45),(1.5,.8),(2.3,1.15))):
+        for k,(off,dz) in enumerate(((-.4,-1),(0,None),(.7,.45),(1.5,.8),(2.3,1.15))):
             bx=poly.buffer(sgn*off).exterior if off else e; pts=[bx.interpolate(bx.project(Point(p))) for p in a]
-            rows+=[(p.x+(RX.uniform(-.12,.12) if k else 0),p.y+(RX.uniform(-.12,.12) if k else 0),(lambda g:g+.08 if dz is None else g+.08-(g+.18-wz+.15)*dz)(ground_z(p.x,p.y))) for p in pts]
-        f=[(i+k*n,(i+1)%n+k*n,(i+1)%n+(k+1)*n,i+(k+1)*n) for k in range(3) for i in range(n)]; mb.add(rows,f if sgn<0 else [q[::-1] for q in f],"castle_turf_d")
+            rows+=[(p.x+(RX.uniform(-.12,.12) if k>1 else 0),p.y+(RX.uniform(-.12,.12) if k>1 else 0),(lambda g:g+(.25 if sgn<0 else .11) if dz is None else g-.25 if dz<0 else g+.08-(g+.18-wz+.15)*dz)(ground_z(p.x,p.y))) for p in pts]
+        f=[(i+k*n,(i+1)%n+k*n,(i+1)%n+(k+1)*n,i+(k+1)*n) for k in range(4) for i in range(n)]; mb.add(rows,f if sgn<0 else [q[::-1] for q in f],"castle_turf_d")
     mb.flat(outer.buffer(-.4).difference(inner.buffer(.4)),wz,"castle_moat"); mb.finish(col)
     # lawn, medieval earth bank against the E / NE / SE walls, path climbing it to the wall-walk
     mb=CB("castle_green"); gp=green_poly().difference(outer.buffer(-.02)).buffer(0); line=LineString([(-146,516.5)]+IN_E[2:-1])
-    bank=line.buffer(18.5).intersection(gp).intersection(Polygon([(-146,500),(-90,500),(-90,730),(-235,730),(-236,670),(-146,640)]))
+    bank=line.buffer(18.5).intersection(gp).intersection(Polygon([(-146.6,500),(-90,500),(-90,730),(-236.1,730),(-236.1,600),(-146.6,560)]))
     def bz(x,y):
         t=min(line.distance(Point(x,y))/18,1); k=min(1,max(0,(x+146.5)/8)) if y<540 else min(1,max(0,(x+236)/8)) if y>680 else 1
         w=k*(1-t*t*(3-2*t)); return ground_z(x,y)+.25+4.1*w+lump(x,y)*.25*w*(1 if t>.05 else 0)
@@ -636,3 +636,113 @@ def figure(mb,x,y,z,h,face,cols,kind):
     elif kind=="venus": mb.ell(P(.21,.08,.66),(.035*h,)*3,"castle_scarlet",8,5); mb.beam(P(.17,-.19,.5),P(.18,-.2,.86),.009*h,G_,5); mb.ell(P(.18,-.2,.90),(.045*h,.045*h,.055*h),"castle_white",8,5)
     elif kind=="jupiter": mb.beam(P(.17,-.19,.3),P(.17,-.19,1.04),.012*h,G_,6); mb.ell(P(.17,-.19,1.07),(.036*h,)*3,G_,8,5); mb.ell(P(.05,0,.86),(.045*h,.045*h,.07*h),"castle_white",8,5)
     elif kind=="saturn": mb.beam(P(.17,-.19,.02),P(.17,-.19,1.12),.011*h,"wood_dark",6); mb.tube([P(.17,-.19+t*.28,1.12-.12*t*t) for t in(0,.25,.5,.75,1)],(.02*h,.018*h,.014*h,.009*h,.002*h),"steel",5); mb.ell(P(.05,0,.85),(.045*h,.045*h,.09*h),"castle_white",8,5)
+
+def dial(mb,F,s,z,r):
+    """painted and gilt clock face, 3D rim, twelve batons and hands, centred on (s,z) of a wall frame"""
+    disc=lambda k:Polygon([(s+k*math.cos(t),z+k*math.sin(t)) for t in np.linspace(0,2*math.pi,41)[:-1]]); rg=lambda a:[tuple(c) for c in ccw(disc(a))]
+    mb.lpoly(F,disc(r*1.16).difference(disc(r)),.24,"castle_dress"); mb.lrim(F,rg(r*1.16)[::-1],.24,0,"castle_dress"); mb.lrim(F,rg(r),.24,.08,"castle_gilt")
+    mb.lpoly(F,disc(r).difference(disc(r*.68)),.10,"castle_white"); mb.lpoly(F,disc(r*.68).difference(disc(r*.62)),.12,"castle_gilt"); mb.lpoly(F,disc(r*.62),.10,"castle_blue")
+    for i in range(12):
+        a=math.pi*i/6; w=.05 if i%3 else .085; c,k=math.sin(a),math.cos(a); q=[(s+c*r*t+k*w*e,z+k*r*t-c*w*e) for t,e in((.71,-1),(.71,1),(.96,1),(.96,-1))]
+        mb.lpoly(F,Polygon(q),.115,"black_metal"); mb.lpoly(F,Point(s+c*r*.42,z+k*r*.42).buffer(.06,quad_segs=2),.115,"castle_gilt")
+    for a,l,w in((math.radians(305),.50,.075),(math.radians(48),.84,.05)):
+        c,k=math.sin(a),math.cos(a); mb.lpoly(F,Polygon([(s+k*w-c*r*.14,z-c*w-k*r*.14),(s-k*w-c*r*.14,z+c*w-k*r*.14),(s+c*r*l,z+k*r*l)]),.15,"castle_gilt")
+    mb.lpoly(F,Point(s,z).buffer(.12,quad_segs=3),.17,"castle_gilt")
+
+def canopy(mb,x,y,z,a,w=1.15):
+    """gabled stone canopy over a statue"""
+    n=np.array((math.cos(a),math.sin(a))); t=np.array((-n[1],n[0])); c=np.array((x,y))
+    mb.box(*(c-n*.05),z,.95,w,.22,"castle_dress",a); mb.gable(*(c-n*.05),z+.22,.95,w,.75,"castle_dress",a,end="castle_ashlar")
+    for s in(-1,1): e=c+t*s*w*.46+n*.36; mb.limb((*e,z-.3),(*e,z),.03,.09,"castle_dress",6); mb.limb((*e,z+.2),(*e,z+1.0),.09,.02,"castle_dress",4)
+    mb.finial(*(c+n*.36),z+.9,.6,"castle_dress",.05)
+
+def build_clock(col,T,z0):
+    mb=CB("castle_clock_tower"); A="castle_ashlar"; D="castle_dress"; T5=(.5,)
+    mb.batter(T,z0,G+3.2,.75,A,D)
+    # tall plain shaft: bachelor's rooms, small paired lights (heights estimated from the ~40 m total)
+    mb.block(T,z0,G+19.2,A,[(4.4,.8,1.6,"pointed",2,5.0),(8.2,1.1,2.3,"pointed",2,4.8,{"t":T5}),(12.6,1.1,2.3,"pointed",2,4.8,{"t":T5}),(16.3,.6,1.3,"pointed",1,3.2)])
+    mb.quoins(T,G+3.3,G+19.0); [mb.band(T,G+z,.22,.13) for z in(7.4,11.8,15.6)]
+    # clock stage: dial between two canopied planet figures on every face, heraldic shields beneath
+    mb.corbels(T,G+18.7,.5,.18,D,pitch=.6,w=.26); C=grow(T,.18); mb.band(C,G+19.15,.28,.16); mb.block(C,G+19.2,G+25.6,A); mb.quoins(C,G+19.5,G+25.4,w=.5)
+    planets=iter(["sol","luna","mars","mercury","jupiter","venus","saturn",None])
+    coat=[("castle_blue","castle_scarlet"),("castle_scarlet","castle_green"),("castle_green","castle_gilt"),("castle_white","castle_blue")]
+    for fi,(p,q) in enumerate(edges(C)):
+        L=float(np.hypot(*(q-p))); d=(q-p)/L; n=np.array((d[1],-d[0])); a=math.atan2(n[1],n[0]); F=mb.frame(p,q); s=L/2
+        mb.lbar(F,s-2.05,s+2.05,G+20.75,G+24.95,0,.10,D); dial(mb,lambda u,z,o=0.:F(u,z,o+.10),s,G+22.85,1.62)
+        for k in range(5): shield(mb,F,s+(k-2)*1.35,G+19.65,.62,.85,*coat[(k+fi)%4])
+        for e in(-1,1):
+            u=s+e*(L/2-1.12); x,y,_=F(u,0,.52); mb.frustum(x,y,G+19.75,G+20.75,.10,.56,D,8); mb.box(x,y,G+20.75,.95,1.0,.18,D,a)
+            kind=next(planets); cols=("castle_scarlet","castle_blue","castle_gilt","castle_skin") if (fi+(e>0))%2 else ("castle_green","castle_white","castle_gilt","castle_skin")
+            figure(mb,x,y,G+20.93,2.5,a,cols,kind); canopy(mb,x,y,G+23.95,a)
+    mb.band(C,G+25.45,.3,.22)
+    # Summer Smoking Room: continuous traceried windows under a bracketed cornice
+    mb.block(C,G+25.6,G+30.6,A,[(26.4,1.45,3.3,"pointed",2,2.25,{"t":(.45,),"f":.14})]); mb.quoins(C,G+25.8,G+30.0,w=.45)
+    mb.corbels(C,G+29.9,.7,.5,D,pitch=.62,w=.26); P=grow(C,.5); mb.band(P,G+30.55,.25,.12); mb.battle(P,G+30.6,A,mw=.95,gw=.55,h0=.65,hm=.75,t=.35)
+    for c in ccw(P): c=c+(np.array(P.centroid.coords[0])-c)*.055; mb.block(ngon(*c,.62,8),G+30.4,G+32.7,A); mb.spire(ngon(*c,.76,8),G+32.7,G+34.9,D); mb.finial(*c,G+34.7,.8,"castle_gilt",.05)
+    # steep two-stage roof: slate, glazed gallery, lead cap with gilded finials
+    R=grow(T,-.25); z=G+30.75; mb.spire(R,z,z+6.6,"castle_slate",.46,True,rolls="castle_leadp"); O=np.array(T.centroid.coords[0]); K=shapely.affinity.scale(R,.46,.46,origin=tuple(O))
+    for p,q in edges(R):   # lucarnes on the lower slope
+        m=(p+q)/2; n=unit(m-O); a=math.atan2(n[1],n[0]); w=m-n*1.25; t=np.array((-n[1],n[0])); mb.box(*w,z+1.2,1.3,1.25,1.75,D,a); mb.gable(*w,z+2.95,1.5,1.25,1.3,"castle_slate",a,end=D,over=.12)
+        F=mb.frame(w+n*.65-t*.62,w+n*.65+t*.62); mb.window(F,dict(s=.62,z=z+1.5,w=.62,h=1.25,k="pointed",d=-.015,f=.09),D); mb.finial(*(w+n*.7),z+4.2,.8,"castle_leadp",.045)
+    z+=6.6; mb.band(K,z-.05,.25,.2,"castle_leadp"); mb.block(K,z,z+1.7,"castle_leadp",[(z-G+.3,.55,1.15,"pointed",1,.85,{"d":.08,"f":.05,"fm":"castle_leadp","hood":False})])
+    Q=grow(K,.28); mb.band(K,z+1.6,.2,.3,"castle_leadp"); mb.spire(Q,z+1.8,z+5.0,"castle_lead",.16,True,rolls="castle_leadp")
+    q4=[np.array(p) for p in ccw(Q)]; [mb.finial(*c,z+1.8,1.1,"castle_gilt",.05) for c in q4]; mb.finial(*O,z+4.9,2.6,"castle_gilt",.09)
+    mb.finish(col)
+
+# ---------------------------------------------------------------- Animal Wall
+def beast(mb,x,y,z,a,k,m="castle_animal"):
+    """stone animal climbing over the parapet, looking along a. Stylised silhouettes of the fifteen carvings."""
+    f=np.array((math.cos(a),math.sin(a))); l=np.array((-f[1],f[0])); c=np.array((x,y)); P=lambda u,v,h:(*(c+f*u+l*v),z+h); R=lambda t:[[f[0]*math.cos(t),l[0],-f[0]*math.sin(t)],[f[1]*math.cos(t),l[1],-f[1]*math.sin(t)],[math.sin(t),0,math.cos(t)]]
+    E=lambda u,v,h,ru,rv,rh,t=0.,n=10,j=7:mb.ell(P(u,v,h),(ru,rv,rh),m,n,j,R(t))
+    eye=lambda u,v,h:[mb.ell(P(u,s*v,h),(.028,)*3,"black_metal",5,4) for s in(-1,1)]
+    if k in("pelican","vulture"):
+        E(-.05,0,.62,.40,.27,.33,.35); [mb.tube([P(-.05,s*.24,.78),P(-.32,s*.27,.52),P(-.62,s*.12,.30)],(.15,.17,.05),m,7) for s in(-1,1)]; [mb.tube([P(.02,s*.12,.36),P(.05,s*.13,0)],(.06,.05),m,6) for s in(-1,1)]
+        mb.tube([P(.22,0,.78),P(.40,0,1.0),P(.28,0,1.22),P(.40,0,1.36)] if k=="pelican" else [P(.24,0,.80),P(.44,0,.95),P(.52,0,1.08)],(.15,.09,.075,.09) if k=="pelican" else (.17,.10,.09),m,8)
+        if k=="pelican": E(.44,0,1.38,.13,.10,.10); mb.tube([P(.52,0,1.36),P(.95,0,1.05)],(.075,.025),m,6); E(.68,0,1.16,.22,.05,.12,-.6); eye(.50,.085,1.42)
+        else: E(.56,0,1.12,.13,.10,.10); mb.tube([P(.64,0,1.12),P(.78,0,1.07),P(.80,0,.96)],(.06,.045,.012),m,6); eye(.60,.085,1.16)
+        return
+    if k=="seal": mb.tube([P(-.75,0,.10),P(-.35,0,.24),P(.05,0,.42),P(.30,0,.72),P(.42,0,.98)],(.08,.25,.30,.21,.15),m,10); E(.50,0,1.04,.19,.13,.13); [mb.limb(P(.12,s*.22,.32),P(.36,s*.46,.02),.11,.05,m,6) for s in(-1,1)]; [mb.limb(P(-.72,s*.03,.10),P(-1.0,s*.18,.06),.07,.03,m,5) for s in(-1,1)]; eye(.60,.10,1.10); return
+    if k=="apes":     # a pair, hunched side by side, one with an arm round the other
+        for o,tw in((-.29,.10),(.31,-.08)):
+            E(-.10,o,.36,.27,.25,.34,.15); E(-.02,o,.66,.22,.27,.24,-.25); E(.07,o+tw*.4,.90,.13,.15,.15); E(.10,o+tw*.3,1.03,.16,.145,.13); E(.215,o+tw*.5,.93,.10,.095,.075); E(.21,o+tw*.5,1.035,.05,.115,.028)
+            for s in(-1,1):
+                E(.06,o+s*.155+tw*.3,1.0,.03,.045,.06); mb.ell(P(.245,o+s*.045+tw*.5,1.0),(.02,)*3,"black_metal",5,4)
+                mb.tube([P(-.02,o+s*.24,.80),P(.10,o+s*.31,.50),P(.27,o+s*.21,.34),P(.36,o+s*.18,.30)],(.105,.085,.065,.055),m,8); mb.tube([P(-.05,o+s*.16,.20),P(.27,o+s*.21,.36),P(.33,o+s*.17,.06)],(.15,.105,.07),m,8); E(.42,o+s*.17,.05,.13,.065,.05)
+        mb.tube([P(-.12,-.40,.78),P(-.27,-.02,.80),P(-.14,.36,.74)],(.09,.08,.06),m,7); return
+    #            len  girth leg  neck head muzzle ear  tail mane rise
+    q={"lion":(1.0,.29,.52,.34,.22,.16,.06,.8,1,.25),"lioness":(1.0,.27,.50,.32,.19,.15,.07,.8,0,.18),"lynx":(.80,.22,.46,.26,.16,.09,.15,.18,0,.2),"bear":(.92,.36,.46,.24,.23,.20,.07,.08,0,.12),
+       "wolf":(.92,.21,.55,.34,.15,.24,.12,.6,0,.25),"hyena":(.88,.24,.52,.36,.17,.18,.12,.4,.4,.38),"leopard":(1.0,.22,.46,.28,.16,.11,.06,.95,0,.1),"anteater":(.95,.25,.40,.24,.11,.55,.05,.9,0,.0),"racoon":(.55,.20,.28,.16,.14,.12,.08,.5,0,.15),"beaver":(.62,.27,.18,.12,.16,.10,.05,.45,0,.3)}[k]
+    Ln,g,leg,nk,hd,mz,ear,tl,mane,up=q; h=leg+g*.55; hs=h+up*.5; X=Ln/2
+    E(0,0,(h+hs)/2,X*1.05,g*.86,g,math.atan2(up*.5,Ln)); E(X*.62,0,hs+.03,g*1.12,g*.98,g*1.16); E(-X*.66,0,h,g*1.10,g*.95,g*1.05)
+    for s in(-1,1):
+        mb.tube([P(X*.66,s*g*.62,hs-.05),P(X*.95,s*g*.66,leg*.55),P(X*.92+(.28 if s>0 else .10),s*g*.62,.05)],(g*.44,g*.30,g*.22),m,7); E(X*.98+(.32 if s>0 else .14),s*g*.62,.05,g*.36,g*.25,.06,0,7,5)
+        mb.tube([P(-X*.66,s*g*.58,h-.05),P(-X*.42,s*g*.72,leg*.55),P(-X*.80,s*g*.68,leg*.24),P(-X*.66,s*g*.66,.04)],(g*.56,g*.40,g*.22,g*.2),m,7); E(-X*.58,s*g*.66,.05,g*.36,g*.25,.06,0,7,5)
+    hu,hh=X*.75+nk*.85,hs+nk*.75; mb.tube([P(X*.62,0,hs+.05),P((X*.62+hu)/2,0,(hs+hh)/2+.05),P(hu,0,hh)],(g*.85,g*.66,hd*.85),m,9)
+    E(hu+.04,0,hh+.02,hd*1.12,hd*.92,hd); mb.tube([P(hu+hd*.6,0,hh-.02),P(hu+hd*.8+mz,0,hh-.07-mz*(.5 if k=="anteater" else .12))],(hd*.62,hd*(.22 if k=="anteater" else .42)),m,8); E(hu+hd*.82+mz,0,hh-.05-mz*(.5 if k=="anteater" else .12),.05,.05,.04,0,6,4); eye(hu+hd*.85,hd*.55,hh+hd*.38)
+    for s in(-1,1): mb.limb(P(hu-hd*.2,s*hd*.58,hh+hd*.65),P(hu-hd*.25,s*hd*.75,hh+hd*.75+ear),hd*.30,.02 if ear>.09 else hd*.2,m,5)
+    if mane:
+        r=random.Random(5)
+        for i in range(26 if mane==1 else 9):
+            t=math.pi*(.0+2.0*i/26) if mane==1 else math.pi*(.35+.3*i/9); e=.8+r.random()*.35; mb.limb(P(hu-hd*.15,math.cos(t)*hd*.75,hh+math.sin(t)*hd*.75),P(hu-hd*1.5*e,math.cos(t)*hd*1.7*e,hh-.08+math.sin(t)*hd*1.55*e),hd*.42,hd*.10,m,5)
+        if mane==1: E(hu-hd*.75,0,hh-.03,hd*1.0,hd*1.42,hd*1.42)
+    if k=="beaver": E(-X-.25,0,.08,.34,.17,.05)
+    else: w=g*(.55 if k in("anteater","racoon","wolf") else .17); mb.tube([P(-X*.95,0,h+.06),P(-X-tl*.35,.05,h-.08),P(-X-tl*.55,.16,leg*.45),P(-X-tl*.75,.26,leg*.35)],(w*.8,w,w*.95,w*.5),m,7); (E(-X-tl*.78,.28,leg*.35,.09,.07,.09) if k in("lion","lioness") else None)
+
+def build_animals(col):
+    _,W=building("54bfefb2-3f90-4b2d-aa47-bee8ab94f27e"); mb=CB("castle_animal_wall"); an=CB("castle_animals"); S="castle_lias"; D="castle_dress"
+    line=LineString([(-438.1,455.8),(-422.2,455.4),(-410.1,455.1),(-394.0,455.2),(-384.5,455.4),(-372.7,455.9),(-334.5,458.9),(-306.2,461.6),(-294.5,462.8)])
+    kinds=["vulture","beaver","leopard","racoon","anteater","pelican","lynx","lioness","bear","seal","apes","wolf","hyena","lion","lion"]   # west -> east (order estimated)
+    st=np.linspace(4.5,line.length-3.0,len(kinds)); at=lambda t:np.array(line.interpolate(float(np.clip(t,0,line.length))).coords[0]); gz=lambda t:float(ground_z(*at(t))); H=1.75
+    ends=[0.]+list(st)+[line.length]; tops=[]
+    for i,(t0,t1) in enumerate(zip(ends,ends[1:])):       # wall steps with the pavement only behind the piers
+        p0,p1=at(t0),at(t1); t=(gz(t0)+gz(t1))/2+H; tops.append(t); bay=W.intersection(sbox(p0[0] if i else -440,440,p1[0] if i<len(st) else -286,490))
+        mb.prism(bay,t-H-1.4,t,S,top=D); [mb.band(p,t-H+.32,.14,.07,D) for p in polys(bay)]
+        d=unit(p1-p0); a0=p0+d*(.85 if i else 0); a1=p1-d*(.85 if i<len(st) else 0)
+        if np.hypot(*(a1-a0))>.8: mb.crenel(a0,a1,t,S,h0=.25,hm=.55,t=.5,mw=1.15,gw=.6)
+    for i,(t,k) in enumerate(zip(st,kinds)):
+        d=unit(at(t+.5)-at(t-.5)); nr=np.array((-d[1],d[0])); a=math.atan2(-nr[1],-nr[0]); q=at(t)+nr*.42; top=max(tops[i],tops[i+1])+.62; z=gz(t)
+        mb.box(*q,z-1.4,1.15,1.5,top-z+1.4,S,a); mb.box(*q,z-1.4,1.31,1.66,1.85,S,a); mb.box(*q,z+.45,1.40,1.75,.14,D,a); mb.box(*q,top,1.34,1.70,.17,D,a); beast(an,*q,top+.17,a+rng.uniform(-.35,.35),k)
+    mb.finish(col); an.finish(col,smooth=True)
+
+def build(col):
+    build_ground(col); build_walls(col); build_keep(col); build_south(col); build_west(col); build_animals(col)
