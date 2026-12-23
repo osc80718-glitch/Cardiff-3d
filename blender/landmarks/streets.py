@@ -15,7 +15,7 @@ ARC=("Castle Arcade","High Street Arcade","Duke Street Arcade","Royal Arcade","M
 ZONE=Polygon([(-245,425),(-245,475),(-60,500),(-60,560),(230,700),(450,720),(450,640),(330,600),(345,540),(345,345),(140,345),(110,300),(165,165),(165,95),(125,45),(130,-15),(10,-30),(-10,60),(-75,150),(-155,320),(-215,400)])
 WIDE=("High Street","Saint Mary Street","Queen Street","The Hayes")
 # drawn elsewhere (special buildings) or better left to the ordinary layer
-SKIP=("9333d","448e2","ce05c","38374","bdd9e","3ca14","08191","1b8af","9a47d","d4fd4","5c715","be890","d62ad","b8313","8c4a8","1e7b6","498ba","340d8","30753","a2ede","fb915","379ca","c054e","077e0")
+SKIP=("9333d","448e2","ce05c","38374","bdd9e","3ca14","08191","9a47d","d4fd4","5c715","be890","d62ad","b8313","8c4a8","1e7b6","498ba","30753","fb915","379ca","c054e","077e0")
 def mats():
     import cathays, station; cathays._mats(); BY.bay_mats(); station.mats()
     for n,c,k in(("st_red",(150,72,54),"brick"),("st_red2",(128,58,46),"brick"),("st_yel",(200,174,126),"brick"),("st_buff",(182,158,122),"brick"),("st_rub",(142,112,92),"rubble"),("st_terra",(168,98,72),"ashlar"),("st_sand",(196,178,142),"ashlar"),("st_grit",(150,142,128),"ashlar"),
@@ -291,6 +291,8 @@ SPEC={
  "759ac":D("st_rub","st_yel",[(4.1,"R"),(4.0,"G")],bay=3.7,pil="all",cor=.4,par="bat",shop=["sh_blue"],roof="flat"), "d113a":D("st_rub","st_yel",[(4.1,"T"),(4.0,"Y")],bay=4.7,pil="all",cor=.4,par="bat",roof="hip"),
  "db7a5":D("st_cream","st_white",[(4.0,"c",6),(3.6,"P"),(3.0,"C")],n=3,pil="ends",cor=.4,names=["THE PHILHARMONIC"],units=1,shop=["sh_wood"]), "65923":D("st_grit",B,[(4.0,"T"),(3.6,"G"),(3.4,"R")],n=3,cor=.45,pil="ends",names=["THE PHILHARMONIC"],units=1,shop=["sh_wood"],shaft="st_terra"),
  "822d1":D("pennant",B,[(3.8,"G"),(3.8,["g","G","g"])],n=3,cor=.25,par=None,gab=[(1/6,.32,3.2,"tri"),(.5,.34,3.8,"tri",(1.0,1.0,"full")),(5/6,.32,3.2,"tri")],bands="st_terra",shaft="st_terra",roof="gable"),
+ "340d8":D("st_sand",B,[(4.2,"C"),(3.8,"c"),(3.5,"G")],bay=3.3,pil="ends",cor=.5,par=None,roof="french",units=4,shop=["sh_green"],names=["GREAT WESTERN"],gab=[(.5,.2,3.4,"tri")]),
+ "a2ede":D("st_cream","st_white",[(4.3,"s^"),(3.7,"s-"),(3.4,"s"),(3.0,"s")],bay=3.0,cor=.7,par="bal",roof="hip",gf=5.0,ground="stone",gmat="st_cream",gbay=3.6), "1b8af":dict(mod="grid",w=B,d="st_sand",nf=2,fh=4.2,bay=5.2,arch="round",names=["CAPITOL"]),
  # Queen Street
  "e4b57":dict(parts=[(12,D(PO,PO,[(4.2,"S"),(3.6,"T")],n=3,pil="all",cor=.5)),(18,dict(giant=1,w=PO,d=PO,n=5,H=9.8,nf=2,dia=.95,order="doric",fr="copper_green",spand="copper_green",shop=["sh_teal"],gf=4.8)),(31,dict(mod="grid",w="st_white",d=PO,nf=3,bay=3.4))],roof="flat"),
  "d7e54":D("st_sand",B,[(4.0,"P"),(3.5,"P"),(3.2,"P")],bay=3.3,cor=.6,par="wall",units=4,shop=["sh_red"],names=["PRINCIPALITY"],turret=1,roof="flat",fr="dark_frame"), "ca168":D("st_grit","st_grit",[(4.2,"S",4),(3.6,"P",4),(2.9,"s",6)],n=3,pil="ends",cor=.4,gab=[(.17,.3,2.4,"oc"),(.5,.34,3.4,"dutch",(1.5,.75,"round")),(.83,.3,2.4,"oc")],shop=["sh_black"],names=["BANC"],tall=1),
