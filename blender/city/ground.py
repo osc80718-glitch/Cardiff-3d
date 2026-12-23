@@ -199,11 +199,11 @@ class Drape:
 
 # ======================================================================= water
 def tags(r): return dict(r["source_tags"] or [])
-def ground_holes():
-    """areas whose ground a landmark module supplies itself"""
+def ground_holes(key="ground_holes_xy"):
+    """areas whose ground (or, with water_holes_xy, whose water) a landmark module supplies itself"""
     ps=[]
     for f in sorted(glob.glob(f"{ROOT}/landmarks/*.json")):
-        try: ps+=[shapely.make_valid(Polygon(r)) for r in json.load(open(f)).get("ground_holes_xy") or [] if len(r)>2]
+        try: ps+=[shapely.make_valid(Polygon(r)) for r in json.load(open(f)).get(key) or [] if len(r)>2]
         except (ValueError,OSError) as e: print("GROUND: cannot read",f,e)
     return mpoly(shapely.union_all(ps,grid_size=.01)) if ps else Polygon()
 class Body:
@@ -257,14 +257,14 @@ def water_bodies():
         if n in main or (r["level"] or 0)<0 or "tunnel" in t or t.get("intermittent")=="yes" or r["class"] in("drain","ditch"): continue
         if n not in half and (g.length<100 or r["class"]=="canal"): continue
         h=half.get(n,.9); f=n in("Dock Feeder Canal","Junction Canal"); add("feeder" if f else "stream",g.buffer(h,cap_style="round" if f else "flat"),below(1.3 if f else .9),"water_river")
-    done=None; res=[]
+    done=ground_holes("water_holes_xy"); done=None if done.is_empty else done; res=[]
     for b in out:                              # make them disjoint, on a 1 cm grid so that shared edges match exactly
         g=shapely.set_precision(b.poly,.01)
         if done is not None: g=shapely.difference(g,done,grid_size=.01)
         g=shapely.union_all([p for p in polys(g) if p.area>15 and p.buffer(-.4).area>0])
         if g.is_empty: continue
         b.poly=g; res.append(b); done=g if done is None else shapely.union(done,g,grid_size=.01)
-    return res,mpoly(done)
+    return res,mpoly(done if ground_holes('water_holes_xy').is_empty else shapely.union_all([b.poly for b in res],grid_size=.01))
 
 # ----------------------------------------------------------------------- banks
 def ring_points(a, step):
