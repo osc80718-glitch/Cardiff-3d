@@ -275,6 +275,9 @@ class Mask:
             if hit(g.bounds): fill(g,1)
         H=R.holes()
         if H is not None: fill(H,4)
+        import glob,json
+        for f in sorted(glob.glob(f"{ROOT}/landmarks/*.json")):          # clearings a landmark asks for: no trees, but the ground stays
+            for ring in json.load(open(f)).get("tree_clear_xy") or []: fill(shapely.Polygon(ring),4)
         s.a=np.asarray(im)
     def at(s,p): i=np.clip((p[:,0]-s.x0).astype(int),0,s.w-1); j=np.clip((p[:,1]-s.y0).astype(int),0,s.h-1); return s.a[j,i]
 def grid(g,cell,p,seed,lim):

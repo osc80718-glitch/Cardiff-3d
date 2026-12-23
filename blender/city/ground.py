@@ -438,12 +438,13 @@ def surfaces(D, R, U, H, col):
     x0,y0,x1,y1=bounds_xy(); nx,ny=int((x1-x0)/20)+1,int((y1-y0)/20)+1; den=np.zeros((ny,nx)); ix=((bc[:,0]-x0)/20).astype(int); iy=((bc[:,1]-y0)/20).astype(int); k=(ix>=0)&(iy>=0)&(ix<nx)&(iy<ny); np.add.at(den,(iy[k],ix[k]),np.minimum(barea[k],2000)/400); den=nd.gaussian_filter(den,2.0)
     dens=lambda x,y:den[np.clip(((np.asarray(y)-y0)/20).astype(int),0,ny-1),np.clip(((np.asarray(x)-x0)/20).astype(int),0,nx-1)]; snap=lambda r:np.round(r/math.radians(4))*math.radians(4)
     names=sorted({s[0] for s in CLS.values()}|{"g_carpark","g_terrace","g_green","g_court","g_hard"}); GR,GT=names.index("g_resid"),names.index("g_terrace"); full=np.zeros(len(D.cells),bool)
-    G=[];ar=[];spec=[];mt=[];rot=[]
+    G=[];ar=[];spec=[];mt=[];rot=[]; GW=ground_holes("grass_woods_xy")
     for g,c,r in rows:
         whole=geom_xy(r["geometry"]); a=whole.area; s=CLS.get(c,("g_carpark",.12,.35)); m=s[0]
         if c=="wetland" and a>1e6: continue                                                                              # Cardiff Flats belong to the foreshore
         if c=="pitch": m=pitch_mat(r,g)
         elif c=="park" and a<3000: m="g_garden"
+        elif c in("wood","scrub") and not GW.is_empty and GW.contains(whole.representative_point()): m="g_garden"               # planted park: grass, not leaf litter, under the trees
         G.append(g); ar.append(a); spec.append(s); mt.append(names.index(m)); rot.append(obb(whole)[4] if c in("pitch","allotments") else 0.)
     if G:
         G=arr(G); off=np.array([s[1] for s in spec]); mt=np.array(mt); rot=np.array(rot); tint=rng.random(len(G))-.5

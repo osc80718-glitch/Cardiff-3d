@@ -58,7 +58,7 @@ def mats():
         ("rp_brick",(146,74,52),.85,"brick"),("rp_tile",(128,100,78),.88,"slate"),("rp_red",(112,24,32),.5,"plain"),("rp_green",(26,58,46),.5,"plain"),("rp_tar",(118,114,109),.93,"asphalt"),("rp_pave",(172,146,128),.88,"brick"),("rp_foam",(226,232,234),.6,"plain"),("rp_deck",(122,104,84),.85,"boards"),("rp_mesh",(70,74,76),.6,"plain"),
         ("rp_boat1",(126,56,30),.35,"plain"),("rp_boat2",(170,98,40),.35,"plain"),("rp_boat3",(196,34,30),.35,"plain"),("rp_pale",(214,206,190),.7,"plain"),("rp_oar",(216,180,122),.6,"plain"),("rp_ped1",(206,40,30),.35,"plain"),("rp_ped2",(30,142,96),.35,"plain"),("rp_ped3",(232,176,40),.35,"plain"),("rp_ped4",(40,150,196),.35,"plain"),
         ("rp_pot",(176,132,98),.85,"plain"),("rp_box",(120,128,48),.9,"leaf"),("rp_f1",(214,48,74),.7,"plain"),("rp_f2",(226,120,150),.7,"plain"),("rp_f3",(236,200,70),.7,"plain"),("rp_f4",(238,234,226),.7,"plain"),("rp_f5",(196,30,40),.7,"plain"),("rp_f6",(236,150,90),.7,"plain"),("rp_rock",(116,104,86),.92,"rubble"),
-        ("rp_stone",(190,180,158),.85,"ashlar"),("rp_wood",(98,58,40),.7,"plain"),("rp_wframe",(222,226,224),.5,"plain"),("rp_pur",(78,44,84),.7,"plain"),("rp_bark",(128,112,92),.95,"plain"),("rp_soil",(86,64,48),.95,"ground"),("rp_teal",(58,128,108),.5,"plain"),("rp_duck",(120,100,80),.8,"plain"),("rp_goose",(138,126,110),.85,"plain"),("rp_slime",(74,76,56),.95,"rubble")): mat(n,c,r,.6 if n=="rp_gold" else 0,kind=kd)
+        ("rp_stone",(190,180,158),.85,"ashlar"),("rp_wood",(98,58,40),.7,"plain"),("rp_wframe",(222,226,224),.5,"plain"),("rp_pur",(78,44,84),.7,"plain"),("rp_stain",(72,60,50),.85,"boards"),("rp_stain2",(52,50,48),.7,"boards"),("rp_bark",(128,112,92),.95,"plain"),("rp_soil",(86,64,48),.95,"ground"),("rp_teal",(58,128,108),.5,"plain"),("rp_duck",(120,100,80),.8,"plain"),("rp_goose",(138,126,110),.85,"plain"),("rp_slime",(74,76,56),.95,"rubble")): mat(n,c,r,.6 if n=="rp_gold" else 0,kind=kd)
     mat("rp_glass",(196,214,214),.12,0.0,kind="glass")
 
 # ================================================================= shared small things
@@ -133,6 +133,7 @@ def skirt(k,R,f0,f1,m,closed=True,flip=False):
 const=lambda z:(lambda x,y:np.full(np.shape(x),float(z)))
 
 # ================================================================= the Scott Memorial
+def islet(): return shapely.geometry.polygon.orient(find("land","bare_rock",(200,3300,218,3314))[0].convex_hull.buffer(.7,4),1.0)
 def ship(k,x,y,z,yaw,s=1.0):
     """the Terra Nova on the finial: gilded hull, three masts, spanker"""
     d=np.array([math.cos(yaw),math.sin(yaw)]); n=np.array([-d[1],d[0]]); P=lambda a,b,h:(x+d[0]*a*s+n[0]*b*s,y+d[1]*a*s+n[1]*b*s,z+h*s)
@@ -144,7 +145,10 @@ def ship(k,x,y,z,yaw,s=1.0):
     k.beam(P(.22,0,.62),P(.6,0,.245),.003,"rp_gold",3); k.beam(P(0,0,.68),P(.22,0,.62),.003,"rp_gold",3); v=[P(-.25,.01,.2),P(-.44,.03,.22),P(-.42,.03,.42),P(-.25,.01,.46)]; k.add(v,[(0,1,2,3),(3,2,1,0)],"rp_gold"); k.frustum(*P(-.1,0,.1),P(0,0,.26)[2],.02,.02,"rp_gold",6)
 def scott(col):
     k=K("scott_memorial"); W="rp_white"; x,y=208.75,3306.95; z=LAKE+.34; r=np.random.default_rng(3)
-    lathe(k,x,y,z,[(1.96,-.5),(1.86,0),(1.71,.8),(1.57,1.6),(1.44,2.5),(1.32,3.5),(1.22,4.5),(1.13,5.7),(1.06,7.0),(1.0,8.1),(.98,8.55)],40,W,merge=True,cap=False); lathe(k,x,y,z,[(1.0,8.5),(1.03,8.56),(1.03,8.64),(1.0,8.7)],40,W,merge=True,cap=False)
+    ph,pr_=[-.5,0,.8,1.6,2.5,3.5,4.5,5.7,7.0,8.1,8.55],[1.96,1.86,1.71,1.57,1.44,1.32,1.22,1.13,1.06,1.0,.98]; H=np.unique(np.round(np.r_[np.arange(-.5,8.56,.15),.70,.72,2.97,2.99,8.55],3)); N=180; A=2*pi*np.arange(N)/N
+    from scipy.interpolate import PchipInterpolator; RR=PchipInterpolator(ph,pr_)(H); X=RR[:,None]*np.cos(A); Y=RR[:,None]*np.sin(A); cut=(np.abs(X)<.5)&(Y<-1.40)&(H[:,None]>.71)&(H[:,None]<2.98); Y=np.where(cut,-1.40,Y)   # the doorway is cut into the foot of the tower
+    V=np.column_stack([(x+X).ravel(),(y+Y).ravel(),np.repeat(z+H,N)]); F=[(r_*N+i,r_*N+(i+1)%N,(r_+1)*N+(i+1)%N,(r_+1)*N+i) for r_ in range(len(H)-1) for i in range(N)]; ct=cut.ravel(); fl=[ct[list(q)].any() for q in F]
+    k.smooth=True; k.add(V,[q for q,c in zip(F,fl) if not c],W); k.smooth=False; k.add(V,[q for q,c in zip(F,fl) if c],W); lathe(k,x,y,z,[(1.0,8.5),(1.03,8.56),(1.03,8.64),(1.0,8.7)],40,W,merge=True,cap=False)
     # balcony: octagonal, on eight moulded brackets over a flared neck
     A=pi/8; O=lambda R:circ(x,y,R/math.cos(pi/8),8,A); lathe(k,x,y,z,[(.99,8.7),(1.03,9.0),(1.16,9.3),(1.36,9.5)],32,W,merge=True,cap=False)
     for i in range(16):
@@ -169,7 +173,7 @@ def scott(col):
     # door to the south, its plaque, and the narrow four-pane windows on the four sides
     f=Fr((x-1.0,y-1.75),(x+1.0,y-1.75)); a=1.0
     k2=lambda A0,A1,z0,z1,o0,o1,m:rbox(k,f,A0,A1,z+z0,z+z1,o0,o1,m)
-    k2(a-.44,a+.44,.75,2.9,-.6,.0,"rp_blue"); [k2(a-.44+.11*i-.006,a-.44+.11*i+.006,.78,2.88,.0,.008,"rp_iron") for i in range(1,8)]; k2(a-.56,a-.44,.7,3.02,-.6,.05,W); k2(a+.44,a+.56,.7,3.02,-.6,.05,W); k2(a-.56,a+.56,2.9,3.02,-.6,.06,W); k2(a+.28,a+.36,1.75,1.95,.0,.03,"rp_iron"); k2(a-.6,a+.6,.45,.72,-.4,.16,"rp_cope")
+    k2(a-.42,a+.42,.72,2.88,-.6,-.31,"rp_blue"); [k2(a-.42+.105*i-.005,a-.42+.105*i+.005,.74,2.86,-.31,-.304,"rp_iron") for i in range(1,8)]; k2(a+.26,a+.33,1.75,1.95,-.31,-.28,"rp_iron"); k2(a-.6,a+.6,.45,.72,-.4,.16,"rp_cope")
     R=lambda h:float(np.interp(h,[0,.8,1.6,2.5,3.5,4.5,5.7,7,8.1],[1.86,1.71,1.57,1.44,1.32,1.22,1.13,1.06,1.0]))
     N=28; E=[(1.0*math.cos(t)*(1+.05*math.cos(8*t)),.62*math.sin(t)*(1+.05*math.cos(8*t))) for t in 2*pi*np.arange(N)/N]; w=.82                             # cartouche plaque bent round the tower
     def onwall(u,h,o): q=R(h)+o; t=-pi/2+u/q; return (x+q*math.cos(t),y+q*math.sin(t),z+h)
@@ -181,7 +185,7 @@ def scott(col):
         for h in(5.35,7.72):
             q=R(h+.3); g=Fr((x+d[0]*q-e[0]*.5,y+d[1]*q-e[1]*.5),(x+d[0]*q+e[0]*.5,y+d[1]*q+e[1]*.5)); rbox(k,g,.36,.64,z+h,z+h+.62,-.3,.012,"rp_iron"); [rbox(k,g,a0,a1,z+h+u0,z+h+u1,-.1,.03,"rp_blue") for a0,a1,u0,u1 in((.34,.375,0,.62),(.625,.66,0,.62),(.485,.515,0,.62),(.34,.66,0,.03),(.34,.66,.295,.325),(.34,.66,.59,.62))]; rbox(k,g,.30,.70,z+h-.06,z+h,-.1,.07,W)
     # loose-looking rocks round the foot, with weeds and a few gulls' perches
-    k.prism(circ(x,y,2.55,24),LAKE-.6,LAKE+.16,"rp_rock")
+    plane(k,islet().difference(Point(x,y).buffer(2.3)),const(LAKE),"water_bay",30); k.prism(circ(x,y,2.35,24),LAKE-.6,LAKE+.16,"rp_rock")
     for i in range(46):
         t=2*pi*i/46*1.0+r.uniform(-.06,.06); q=r.uniform(2.25,2.85); s=r.uniform(.24,.42); rock(k,x+q*math.cos(t),y+q*math.sin(t),LAKE-.12,s,s*r.uniform(1.1,1.7),"rp_rock",int(r.integers(9999)),1.25,.8,t+pi/2)
     for i in range(20): t=r.uniform(0,2*pi); q=r.uniform(1.9,2.3); s=r.uniform(.2,.34); rock(k,x+q*math.cos(t),y+q*math.sin(t),LAKE+.05,s,s*1.1,"rp_rock",int(r.integers(9999)),1.2,.9,t)
@@ -402,6 +406,9 @@ def deck(col):
         for s in(-1,1):
             q0=a+nn*s*w/2; q1=b+nn*s*w/2; k.beam((*q0,z-.12),(*q1,g-.05),.1,"rp_iron",4); k.beam((*q0,z+1.05),(*q1,g+1.0),.022,"rp_iron",5); [k.beam((*(q0+(q1-q0)*t),z-up*t-.05),(*(q0+(q1-q0)*t),z-up*t+1.03),.01,"rp_iron",3) for t in np.linspace(0,1,24)]
     for i,a in enumerate(np.arange(6,44,7.5)): p=lng[1 if lng[1].n[0]>0 else 0]; x,y,_=p(a,0,-1.0); bench(k,x,y,math.atan2(p.n[1],p.n[0]),z=z)
+    pave=P.buffer(1.2,join_style="mitre").intersection(Polygon([(108.9,3330),(121,3330),(126.2,3337),(107.5,3406),(98,3384)])); plane(k,pave,gz,"rp_cope",4,.1); W=lng[0] if lng[0].n[0]<0 else lng[1]
+    for a in np.arange(3,W.L-3,2.3): x,y,_=W(a,0,-1.7); hull(k,x,y,PZ+.26,W.r+pi/2+.12,3.9,1.4,.46,"rp_iron","rp_boat1",None,False,3)                                    # spare boats laid up under the deck
+    for a in np.arange(.5,W.L,1.15): x,y,_=W(a,0,1.5+.25*math.sin(a*7)); SH.append((x,y,PZ-.1,a*3.1,.42+.12*math.sin(a*11)))
     c=P.centroid; flagpole(k,c.x+2.0,c.y-3,z,7.5); k.finish(col)
 def flagpole(k,x,y,z,h):
     """white and green flag with a red dragon"""
@@ -432,9 +439,9 @@ def boathouse(col):
     # the long low boat store against the bank behind the landing (its look is not documented: plain dark boarding, felt roof)
     B=np.asarray(shapely.geometry.polygon.orient(RAW("171ef").minimum_rotated_rectangle,1.0).exterior.coords)[:4]; B=[tuple(p) for p in B]
     for f in edges(B):
-        rbox(k,f,0,f.L,g-.4,g+2.55,-.12,0,"rp_wood"); rbox(k,f,0,f.L,g-.4,g+.2,-.1,.02,"rp_cope")
+        rbox(k,f,0,f.L,g-.4,g+2.55,-.12,0,"rp_stain"); rbox(k,f,0,f.L,g-.4,g+.2,-.1,.02,"rp_cope")
         if f.L>20 and f.n[0]>0:
-            for a in np.arange(3,f.L-2,4.4): rbox(k,f,a-1.3,a+1.3,g+.05,g+2.2,-.1,.03,"rp_green"); rbox(k,f,a-.015,a+.015,g+.05,g+2.2,0,.04,"rp_iron"); [rbox(k,f,a+s*1.33-.05,a+s*1.33+.05,g+.05,g+2.3,-.1,.05,"rp_pale") for s in(-1,1)]; rbox(k,f,a-1.4,a+1.4,g+2.2,g+2.3,-.1,.05,"rp_pale")
+            for a in np.arange(3,f.L-2,4.4): rbox(k,f,a-1.3,a+1.3,g+.05,g+2.2,-.1,.03,"rp_stain2"); rbox(k,f,a-.015,a+.015,g+.05,g+2.2,0,.04,"rp_iron"); [rbox(k,f,a+s*1.33-.05,a+s*1.33+.05,g+.05,g+2.3,-.1,.05,"rp_pale") for s in(-1,1)]; rbox(k,f,a-1.4,a+1.4,g+2.2,g+2.3,-.1,.05,"rp_pale")
     hip4(k,B,g+2.65,.9,.35,"rp_iron","rp_iron")
     # stone edge of the landing stage
     q=[(126.0,3337.7),(105.0,3415.2),(99.9,3434.3)]; skirt(k,q,const(LAKE-1.2),const(PZ+.06),"rp_rubble",False,False); W=Polygon(q+off(q,-2.6,False)[::-1]).buffer(0); plane(k,W,const(PZ+.07),"rp_cope",30); skirt(k,off(q,-2.6,False),const(PZ-.1),const(PZ+.07),"rp_cope",False,True); k.finish(col)
@@ -577,6 +584,11 @@ def bridges(col):
             p,q=a+m*s*1.7,b+m*s*1.7
             for w in(p,q): k.bx(w[0],w[1],z-.6,.34,.34,2.0,"rp_iron"); k.bx(w[0],w[1],z+1.4,.46,.46,.1,"rp_iron"); k.bx(w[0],w[1],z+1.5,.4,.4,.14,"rp_iron",0,.2,.2)
             N=18; H=lambda t:.95+.22*math.sin(pi*t); Q=lambda t,h:(*(p+(q-p)*t),z+h); [k.beam(Q(i/N,H(i/N)),Q((i+1)/N,H((i+1)/N)),.03,"rp_iron",5) for i in range(N)]; k.beam(Q(0,.12),Q(1,.12),.025,"rp_iron",4); [k.beam(Q(t,.1),Q(t,H(t)),.012,"rp_iron",4) for t in np.linspace(.03,.97,40)]; [k.beam(Q(t,.7),Q(t+.06,H(t+.06)),.01,"rp_iron",4) for t in np.linspace(.03,.9,14)]
+    BR=shapely.union_all([RAW("d59f0","water"),RAW("959b6","water")]); av=shapely.union_all([P.buffer(1.5),Polygon([tuple(p) for p in A]).buffer(1.5)]); r=np.random.default_rng(41)       # ferns and low shrubs down the banks
+    for p in polys(BR.buffer(.55)):
+        for a_ in np.arange(0,p.exterior.length,1.15):
+            q=p.exterior.interpolate(a_+r.uniform(-.4,.4))
+            if r.random()<.72 and not av.contains(q): SH.append((q.x+r.normal(0,.2),q.y+r.normal(0,.2),float(gz(q.x,q.y))-.35,r.uniform(0,6),r.uniform(.16,.42)))
     # rocks and broken water at the weir just above the green bridge
     g=np.random.default_rng(3); a,b=np.array([202.7,3161.4]),np.array([208.5,3163.2]); dn=np.array([.29,-.957]); w=float(gz(205.6,3162))-.9
     for i in range(46): t=g.uniform(.02,.98); u=g.uniform(-.3,3.6); p=a+(b-a)*t+dn*u; s=g.uniform(.22,.55); rock(k,p[0],p[1],w-.25,s,s*g.uniform(.8,1.3)*(1.0 if u<1.2 else .7),"rp_rock",int(g.integers(9999)),1.3,.9,g.uniform(0,3))
@@ -587,7 +599,7 @@ def trees(col):
     """trees the map leaves out but every photograph shows: limes along Lake Road West behind the boathouses, tall pines beyond them, willows at the water"""
     r=np.random.default_rng(14); W=shapely.union_all([RAW(i).buffer(2.5) for i in("171ef","e81b4","00b28","14a22")])
     for y in np.arange(3304,3440,13.5):
-        x=float(np.interp(y,[3285,3330,3360,3390,3420,3445],[108,103,97,90,83,81]))+r.uniform(-1,1); TREE.append(("lime",x,y,float(gz(x,y)),r.uniform(0,6),r.uniform(.72,.95)))
+        x=float(np.interp(y,[3285,3330,3360,3390,3420,3445],[108,103,97,90,83,81]))+r.uniform(-1,1); TREE.append((("plane","sycamore","lime")[int(r.integers(3))],x,y,float(gz(x,y)),r.uniform(0,6),r.uniform(.7,.9)))
     for x,y in((79,3462),(83,3478),(78,3490),(88,3500),(84,3515),(95,3522),(90,3535),(101,3545)): TREE.append(("pine",x,y,float(gz(x,y)),r.uniform(0,6),r.uniform(.85,1.12)))
     for x,y,s in((89,3484,.8),(300,3392,.7),(304,3466,.85)): TREE.append(("willow",x,y,float(gz(x,y)),r.uniform(0,6),s))
 def furniture(col):
@@ -605,7 +617,7 @@ def furniture(col):
     k.finish(col)
     k=K("roath_benches"); pth=shapely.union_all([g for r,g in rows("segment") if r.get("class") in("footway","path","pedestrian")])
     for r,g in rows("infrastructure"):
-        if r["class"]=="bench" and g.geom_type=="Point" and not H.contains(g):
+        if r["class"]=="bench" and g.geom_type=="Point" and not H.contains(g) and not RAW("00b28").buffer(.6).contains(g):
             p=shapely.ops.nearest_points(pth,g)[0]; d=(p.x-g.x,p.y-g.y); L=math.hypot(*d); garden=g.y<3200 and g.y>2930; yaw=math.atan2(d[1],d[0]) if L>.3 else 0.
             bench(k,g.x,g.y,yaw,"rp_wood" if garden else "rp_green",1.8,"rp_wood" if garden else "rp_iron",float(gz(g.x,g.y))+.12)
     k.finish(col); k=K("roath_playground")
@@ -679,4 +691,8 @@ if __name__=="__main__":
     for i in IDS:
         p=RAW(i); r=[b["id"] for b in table("building") if b["id"].startswith(i) and geom_xy(b["geometry"]).centroid.distance(p.centroid)<3]; I+=r; print(i,r,round(p.area))
     h=[[round(a,2),round(b,2)] for a,b in np.asarray(hole().exterior.coords)[:-1,:2]]
-    json.dump({"exclude_ids":sorted(set(I)),"ground_holes_xy":[h],"water_holes_xy":[h]},open(os.path.splitext(os.path.abspath(__file__))[0]+".json","w"),indent=0)
+    isl=[[round(a,2),round(b,2)] for a,b in np.asarray(islet().exterior.coords)[:-1,:2]]
+    # clearings: the brook between its bridges, the lawns by the conservatory and rose garden, the foot of the dam, and gaps that let light into the woods
+    br=shapely.union_all([RAW("d59f0","water"),RAW("959b6","water")]); clr=[br.buffer(3.6).simplify(.5),Polygon([(181,2950),(205,2950),(205,3012),(186,3012)]),Polygon([(132,3000),(186,3000),(184,3122),(126,3122)]),sbox(148,3228,262,3268),Polygon([(198,3140),(222,3146),(218,3172),(196,3168)]),Polygon([(180,3196),(200,3203),(192,3226),(172,3218)])]
+    r=np.random.default_rng(9); clr+=[Point(r.uniform(112,280),r.uniform(2950,3270)).buffer(r.uniform(3.5,7),4) for _ in range(75)]; clr=[p for p in polys(shapely.union_all(clr).simplify(.3))]
+    json.dump({"exclude_ids":sorted(set(I)),"ground_holes_xy":[h,isl],"water_holes_xy":[h,isl],"grass_woods_xy":[[[round(a,1),round(b,1)] for a,b in np.asarray(RAW("ede05","land_use").simplify(1).exterior.coords)[:-1,:2]]],"tree_clear_xy":[[[round(a,1),round(b,1)] for a,b in np.asarray(p.exterior.coords)[:-1,:2]] for p in clr]},open(os.path.splitext(os.path.abspath(__file__))[0]+".json","w"),indent=0)
