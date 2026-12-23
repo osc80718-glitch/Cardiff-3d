@@ -149,6 +149,8 @@ def opoly(a,z,w,h,arch=None,g=0.0,n=12):
     if arch=="full": return [(a+(w/2+g)*math.cos(t),z+h/2+(h/2+g)*math.sin(t)) for t in 2*pi*np.arange(20)/20]
     w2=w/2+g; b=[(a-w2,z-g),(a+w2,z-g)]
     if arch=="round": s=z+h-w/2; return b+[(a+w2*math.cos(t),s+w2*math.sin(t)) for t in pi*np.arange(n+1)/n]
+    if arch=="pt":                                                             # pointed, equilateral
+        s=z+h-w*.866; R=w+g; t1=math.acos((w/2)/R); T=np.linspace(0,t1,7); return b+[(a-w/2+R*math.cos(t),s+R*math.sin(t)) for t in T]+[(a+w/2-R*math.cos(t),s+R*math.sin(t)) for t in T[::-1][1:]]
     if arch=="seg":
         r=w*.62; c=z+h-r; t0=math.asin(min(1,(w/2)/r)); R=r+g; T0=math.asin(min(1,w2/R)); return b+[(a+R*math.sin(t),c+R*math.cos(t)) for t in np.linspace(T0,-T0,9)]
     return b+[(a+w2,z+h+g),(a-w2,z+h+g)]
@@ -194,8 +196,10 @@ def glaze(k,f,op,rev=.38,nx=3,nz=4,m="window",fr="white_wood",rm=ST,bar=.045):
     J=opoly(*op,g=-.09); k.add([f(*p,-rev+.07) for p in I]+[f(*p,-rev+.07) for p in J]+[f(*p,-rev) for p in J],[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]+[(i+n,(i+1)%n+n,(i+1)%n+2*n,i+2*n) for i in range(n)],fr)
     top=lambda x:(z+h) if arch!="round" else z+h-w/2+math.sqrt(max(0,(w/2)**2-(x-a)**2))
     if arch=="full": top=lambda x:z+h/2+math.sqrt(max(0,(w/2)**2-(x-a)**2))
+    if arch=="pt": top=lambda x:z+h-w*.866+math.sqrt(max(0,w*w-(abs(x-a)+w/2)**2))
+    if arch=="seg": top=lambda x:z+h-w*.62+math.sqrt(max(0,(w*.62)**2-(x-a)**2))
     for i in range(1,nx): x=a-w/2+w*i/nx; b=.075 if nx%2==0 and i==nx//2 else bar; rbox(k,f,x-b/2,x+b/2,z if arch!="full" else 2*z+h-top(x),top(x),-rev,-rev+.055,fr,False,False)
-    zt=z+h-(w/2 if arch=="round" else 0)
+    zt=z+h-(w/2 if arch=="round" else w*.866 if arch=="pt" else w*.253 if arch=="seg" else 0)
     for j in range(1,nz+(arch=="round")): y=z+(zt-z)*j/nz; b=.12 if j==nz else bar; hw=w/2 if arch!="full" else math.sqrt(max(0,(w/2)**2-(y-z-h/2)**2)); rbox(k,f,a-hw,a+hw,y-b/2,y+b/2,-rev,-rev+.05,fr,False,False)
 def hood(k,f,a,z,w,m=ST,kind="tri",o=.42,h=None):
     """small pediment over an opening, z = its underside"""
