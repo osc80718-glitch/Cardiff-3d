@@ -14,10 +14,10 @@ then `fetch_data.py`, `fetch_terrain.py`, `build_ground.py` (a few minutes; data
 | shot.py | one sunlit picture (or several, `--cam`) of a small area with all layers and chosen landmarks: use this for checking |
 | landmarks/streets | DONE: 229 fronts on High Street, St Mary Street, Queen Street, the Hayes and round them get proper fronts with lit shops; six Victorian arcades are open and furnished inside; street paving |
 | landmarks/centre | DONE: St John's, Old Library, Market (with its hall), St David's Hall, St David's Centre and flats, John Lewis, Central Library, Alliance, New Theatre, Tabernacle, St David's Cathedral, Capital Tower, Queens Arcade, snack bar, statues, lamps, benches |
-| landmarks/roath (lake, lighthouse, park) | NOT STARTED |
+| landmarks/roath | DONE: the valley below the dam, Scott Memorial lighthouse on its rocks, promenade with mapped planters and benches, weir and nine-step cascade, café, kiosks, viewing deck and laid-up boats, boathouse, rowing boats and pedalos, conservatory, 70 rose and flower beds, three brook bridges and the rocky weir, playground, fences, visitors, swans, geese, ducks and gulls |
 | assemble.py | sky, sun and exposure done; the FULL build (everything into cardiff.blend) has never been run |
 
-**Next, only when the client says so:** 5 roath, 6 assemble everything, fix clashes, final renders and cardiff.blend.
+**Next, only when the client says so:** 6 assemble everything, fix clashes, final renders and cardiff.blend.
 
 **Lesson:** always check a landmark with shot.py, not only preview.py. The map often has extra outlines inside a landmark (building parts, plinths) that the houses
 layer turns into bungalows; list their ids in the landmark's json.
@@ -29,6 +29,10 @@ layer turns into bungalows; list their ids in the landmark's json.
 - streets: 86 fronts have their own description from a Cadw text, a photo or both (`SPEC`); the other 143 are typical Cardiff fronts picked by a hash of the building id, so they are plausible, not portraits. Most shop names are generic.
   `inner()` draws the blocks behind the street fronts that the arcades run through, so daylight reaches the arcade roofs; their heights are estimates.
 - centre: heights are estimates apart from Capital Tower; the inside of St David's Centre is not modelled (only its glass roof); St David's Hall and the backs of the shopping centre are simplified.
+- roath: the smoothed terrain had lost the dam, so `build_ground.py` `roath()` puts the lake at 21.8 m and lowers the gardens about 3 m below the promenade (rerun `build_ground.py` on a fresh machine). The real drop is probably nearer 4 to 5 m.
+  Lighthouse sizes are scaled from its door in photographs; the plaque's words are only suggested by lines. The long store beside the boathouse (171efab8) is a guess: no photograph shows it. Playground equipment is typical, not a copy.
+  Trees along the west shore were added because the photographs show them and the map does not. The bowling greens, tennis courts and wild gardens come from the ordinary city layers only; their pavilions are plain buildings.
+  Extra keys in roath.json: `water_holes_xy` (water the landmark draws itself), `tree_clear_xy` (no trees), `grass_woods_xy` (grass instead of leaf litter under trees).
 - arcades and fronts: `corridor()` is the passage; any plot it crosses gets a named entrance automatically.
 - barrage: gate, gantry and lookout heights estimated; the yellow "3 Ellipses for 3 Locks" artwork and the fish pass machinery are not modelled.
 - station: booking-hall order, lettering, canopies, tiles, lifts and water tower follow Cadw's listing text (ids 14063, 20281, 21705); heights, platform building positions, overhead line masts and trains are estimates.
