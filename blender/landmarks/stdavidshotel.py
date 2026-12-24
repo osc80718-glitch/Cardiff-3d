@@ -6,7 +6,7 @@ from common import *
 IDS=["0a829b1e-bb5c-4abb-95b0-afedd660892b","36a728b9-283a-4433-84eb-fcef68dd8646","a5aa6f1d-45cd-48c8-bef0-83e575f03182"]
 Q=np.array([738.,-1837.]); _a=math.radians(-17.45); X=np.array([math.cos(_a),math.sin(_a)]); Y=np.array([-X[1],X[0]])
 W=lambda x,y:Q+x*X+y*Y
-G=7.2; FL=G+.45; HG=4.6; HF=3.05; NF=8                      # ground storey, bedroom storeys
+G=8.9; FL=G+.45; HG=4.6; HF=3.05; NF=8                      # ground storey, bedroom storeys
 ZR=FL+HG+NF*HF                                             # main roof level
 ZF=[FL+HG+i*HF for i in range(NF+1)]
 def P(x,y,z): return (*W(x,y),z)

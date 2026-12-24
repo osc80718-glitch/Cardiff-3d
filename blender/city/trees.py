@@ -273,8 +273,9 @@ class Mask:
             if r["class"] in("parking_space",): fill(geom_xy(r["geometry"]),2)
         for g in B:
             if hit(g.bounds): fill(g,1)
-        H=R.holes()
+        before=np.array(im); H=R.holes()
         if H is not None: fill(H,4)
+        s.solid=np.isin(before,(1,3))                                  # buildings and water, also where a landmark brings its own ground
         import glob,json
         for f in sorted(glob.glob(f"{ROOT}/landmarks/*.json")):          # clearings a landmark asks for: no trees, but the ground stays
             for ring in json.load(open(f)).get("tree_clear_xy") or []: fill(shapely.Polygon(ring),4)
@@ -299,38 +300,54 @@ def build(col,crop=None):
             q=s==i
             if q.any(): _,h0,_,lo,hi=TREES[k]; h=(lo+(hi-lo)*(size[0]+(size[1]-size[0])*v[q]))/h0; g=h*(.86+.3*w[q]); x,y=P[q,0],P[q,1]; T[k].append(np.column_stack([x,y,ground_z(x,y)+dz,g,g,h,np.zeros(len(x)),np.zeros(len(x)),w[q]*2*np.pi]))
         return P
-    tags=lambda q:dict(q.get("source_tags") or [])
-    # 1. trees on the map
-    got=[]; street=("lime","plane","sycamore","cherry","birch"); by=defaultdict(list)
+    tags=lambda q:dict(q.get("source_tags") or []); import survey; sv=np.load(DATA+"/trees.npz"); crc=lambda t:zlib.crc32(t.encode())/2**32
+    def stand(x,y,h,rad,kinds,dz=0.):
+        """trees of known height and crown radius (m): each species' model is stretched to fit"""
+        x,y,h,rad,kinds=map(np.asarray,(x,y,h,rad,kinds)); q=np.stack([x,y],1); m=M.at(q); z=ground_z(x,y); lm=m==4; z=np.where(lm,np.fmax(survey.dtm(x,y),z-6),z)       # on a landmark's own ground use the surveyed level
+        for k in np.unique(kinds):
+            i=kinds==k; _,h0,r0,_,_=TREES[k]; v=h[i]/h0; g=np.clip(rad[i]*1.12/r0,.62*v,1.75*v); w=(np.sin(x[i]*12.9898+y[i]*78.233)*43758.5453)%1; T[k].append(np.column_stack([x[i],y[i],z[i]-.05,g,g,v,np.zeros((i.sum(),2)),w*2*np.pi]))
+    # trees whose species the map (or a photograph, in a landmark's json) names
+    named=[]
     for q in table("land"):
         if q["class"]!="tree": continue
         p=geom_xy(q["geometry"])
         if p.geom_type!="Point" or not box.contains(p): continue
-        t=tags(q); n=" ".join(str(t.get(k,"")) for k in("genus","species","species:en","taxon","genus:en")).lower(); k=next((b for a,b in SPECIES if a in n),None); h=zlib.crc32(q["id"].encode())/2**32
+        t=tags(q); n=" ".join(str(t.get(k,"")) for k in("genus","species","species:en","taxon","genus:en")).lower(); k=next((b for a,b in SPECIES if a in n),None); h=crc(q["id"])
         if k=="copper" and "purpurea" not in n and h<.7: k="sycamore"
-        if k is None: k=("pine","cypress")[int(h*2)] if t.get("leaf_type")=="needleleaved" else ("sycamore","lime","oak","plane","sycamore","birch","cherry","lime","copper","sycamore")[int(h*10)]
-        if "copper"==k and "purpurea" not in n and math.hypot(p.x-90,p.y-330)<430: k="plane"       # the Hayes and Queen Street are planted with planes and limes
-        by[k].append((p.x,p.y,(h*7919)%1)); got.append((p.x,p.y))
-    for k,P in by.items():
-        P=np.array(P); near=M.at(P)==7; plant(P[~near],{k:1},(0,2,5,6),(.1,.85)); plant(P[near],{k:1},(7,),(0,.3))
-    G=cKDTree(np.array(got) if got else np.array([[1e9,1e9]])); far_=lambda P,d:P[G.query(P[:,:2])[0]>d] if len(P) else P; say(f"mapped trees {len(got)}")
-    # 2. rows, woods, scrub, gardens, parks, railway banks
-    veg=[]
+        if k is None and t.get("leaf_type")=="needleleaved": k=("pine","cypress")[int(h*2)]
+        named.append((p.x,p.y,k or "",h))
+    import glob,json
+    hints=[(x,y,k) for f in sorted(glob.glob(f"{ROOT}/landmarks/*.json")) for x,y,k in json.load(open(f)).get("tree_species_xy") or [] if box.contains(shapely.Point(x,y))]
+    # every tree in the laser survey and satellite canopy map (build_trees.py)
+    A=sv["tree"].astype(float); A=A[shapely.contains_xy(box,A[:,0],A[:,1])]; m=M.at(A); ok_=np.isin(M.a,(0,5,6,7)); land_=np.isin(M.a,(4,)); from scipy import ndimage as nd; ok_=ok_|(land_&~nd.binary_dilation(M.solid,iterations=2)); land_=land_&ok_
+    d,(I,J)=nd.distance_transform_edt(~ok_,return_indices=True); r_=np.clip((A[:,1]-M.y0).astype(int),0,M.h-1); c_=np.clip((A[:,0]-M.x0).astype(int),0,M.w-1); mv=d[r_,c_]; on4=land_[r_,c_]; move=(mv>0)&(mv<=4.5)&~on4      # a crown's top can hang over the road, the trunk cannot
+    A[move,0]=J[r_,c_][move]+M.x0+.5; A[move,1]=I[r_,c_][move]+M.y0+.5; A=A[(mv<=4.5)|on4]; kind=np.full(len(A),"",dtype="U9"); lost=0
+    if len(A):
+        K=cKDTree(A[:,:2])
+        if named:
+            N=np.array([q[:2] for q in named]); dd,ii=K.query(N,distance_upper_bound=4.5); used=set(); extra=[]
+            for a in np.argsort(dd):
+                i=ii[a]
+                if np.isfinite(dd[a]) and i not in used: used.add(i); kind[i]=named[a][2] or "?"; A[i,:2]=N[a] if M.at(N[a:a+1])[0] in(0,2,5,6,7) else A[i,:2]
+                elif not np.isfinite(dd[a]): extra.append(a)
+            if extra:                                                     # on the map but not in the survey: planted since, or tiny
+                E=np.array([(*N[a],named[a][3]) for a in extra]); e=np.isin(M.at(E),(0,2,5,6,7)); hh=np.fmax(np.nan_to_num(survey.above(E[:,0],E[:,1])),3.2+2.6*E[:,2]); hh=np.where(hh>9,5.,hh); kk=np.array([(named[a][2] if named[a][2] not in("","oak","plane","copper") else ("cherry","birch","lime","sycamore")[int(named[a][3]*4)]) for a in extra]); stand(E[e,0],E[e,1],hh[e],hh[e]*.24,kk[e]); lost=int(e.sum())
+        for x,y,k in hints:
+            e,i=K.query((x,y))
+            if e<9: kind[i]=k
+        u=(np.sin(A[:,0]*127.1+A[:,1]*311.7)*43758.5453)%1; h=A[:,2]; wood=shapely.union_all([g if g.is_valid else g.buffer(0) for q in table("land") if q["class"] in("wood","forest") for g in [geom_xy(q["geometry"])] if hit(g.bounds)] or [Polygon()]); shapely.prepare(wood); w=shapely.contains_xy(wood,A[:,0],A[:,1]); slim=A[:,3]/np.maximum(h,1)
+        pick=lambda L,p:np.array(L)[np.searchsorted(np.cumsum(p)/sum(p),u).clip(0,len(L)-1)]
+        tall=np.where(w,pick(["sycamore","oak","lime","birch"],[5,4,1.6,.8]),pick(["lime","sycamore","plane","oak","copper"],[4,4,1.6,2,.5])); mid=np.where(w,pick(["sycamore","oak","birch"],[4,2.4,2]),pick(["sycamore","lime","birch","oak","cherry"],[3,2.6,2,1.2,1.4])); low=np.where(w,pick(["birch","sycamore","cherry"],[2,2,1.6]),pick(["cherry","birch","cypress","sycamore"],[5,1.8,.9,.8]))
+        g=np.where(h>=13,tall,np.where(h>=7.5,mid,low)); g=np.where((slim<.13)&(h>7),np.where(u<.5,"poplar","cypress"),g); g=np.where((kind=="?")&(h>=7.5)&(np.hypot(A[:,0]-90,A[:,1]-330)<430),"plane",g); kind=np.where((kind=="")|(kind=="?"),g,kind); stand(A[:,0],A[:,1],h,A[:,3],kind)
+    say(f"{len(A)} surveyed trees, {lost} more from the map, {sum(k!='' for _,_,k,_ in named)} with a known species")
+    # bushes: those the survey shows, and undergrowth in woods and scrub
+    L=sv["shrub"]; L=L[shapely.contains_xy(box,L[:,0],L[:,1])]; L=L[np.isin(M.at(L),(0,5,6,7))]
+    if len(L): stand(L[:,0],L[:,1],np.clip(L[:,2],1,3),np.clip(L[:,2]*.8,.9,2.),np.full(len(L),"shrub"))
     for q in table("land"):
         g=geom_xy(q["geometry"]); c=q["class"]
-        if not hit(g.bounds): continue
-        s=zlib.crc32(q["id"].encode())&0xffff
-        if c=="tree_row": n=max(2,int(g.length/8)); a=shapely.get_coordinates(shapely.line_interpolate_point(g,np.linspace(0,g.length,n))); plant(far_(np.column_stack([a,(np.arange(n)*.137+s/65536)%1]),4),{("lime","poplar","plane")[s%3]:1},(0,5,7),(.2,.6))
-        elif c in("wood","forest") and "Polygon" in g.geom_type: veg.append(g); plant(far_(grid(g,7.2,.93,1,box),3.5),{"sycamore":4,"oak":3,"birch":1.2,"lime":.8,"pine":.35},(0,5)); plant(grid(g,5.5,.4,2,box),{"shrub":1},(0,))
-        elif c in("scrub","shrubbery","heath","shrub") and "Polygon" in g.geom_type: veg.append(g); plant(grid(g,3.4,.7,3,box),{"shrub":1}); plant(grid(g,16,.4,4,box),{"birch":2,"sycamore":2,"cherry":1},(0,),(0,.4))
-    V=shapely.union_all(veg) if veg else Polygon(); sm=("park","cemetery","grave_yard","garden","recreation_ground","village_green")
-    for q in table("land_use"):
-        c=q["class"]; g=geom_xy(q["geometry"])
-        if "Polygon" not in g.geom_type or not hit(g.bounds) or g.area<150: continue
-        if c in sm: g=(g if g.is_valid else g.buffer(0)).difference(V); plant(far_(grid(g,24,.30 if c=="park" else .4,5,box),11),{"lime":3,"oak":2,"sycamore":3,"copper":.8,"cherry":1.5,"pine":.6,"birch":1,"cypress":.5 if c=="park" else 2},(0,),(.1,.7)); plant(grid(g,13,.10,6,box),{"shrub":1})
-        elif c in("residential","allotments","garages"): g=(g if g.is_valid else g.buffer(0)).difference(V); plant(far_(grid(g,13,.27 if c=="residential" else .1,7,box),8),{"cherry":5,"birch":1.6,"cypress":1.3,"sycamore":.8,"lime":.25},(0,),(0,.42)); plant(grid(g,7.5,.34,8,box),{"shrub":1},(0,7),(0,.75))
-    rl=[l for l in M.net if l.net==R.RAIL and not l.et.any()]
-    if rl: u=shapely.union_all([shapely.linestrings(l.xy) for l in rl]); plant(far_(grid(u.buffer(13).difference(u.buffer(5)),5.,.42,9,box),4),{"shrub":6,"birch":1,"sycamore":1.3},(0,),(0,.35))
+        if "Polygon" not in g.geom_type or not hit(g.bounds): continue
+        if c in("wood","forest"): plant(grid(g,5.5,.4,2,box),{"shrub":1},(0,))
+        elif c in("scrub","shrubbery","heath","shrub"): P=grid(g,3.4,.7,3,box); v=np.nan_to_num(survey.above(P[:,0],P[:,1])) if len(P) else P; plant(P[(v>.5)&(v<6)] if len(P) else P,{"shrub":1})
     if crop is None or True:
         for q in table("infrastructure"):
             if q["class"]!="hedge": continue
@@ -343,7 +360,7 @@ def build(col,crop=None):
                 if len(a): z=ground_z(a[:,0],a[:,1]); T["hedge"].append(np.column_stack([a,z,np.full(len(a),l.length/n/3+.04),np.ones(len(a)),np.full(len(a),1.05),np.zeros(len(a)),np.zeros(len(a)),np.arctan2(e[:,1],e[:,0])]))
     n=0
     for k,L in T.items():
-        P=np.concatenate(L); near=np.zeros(len(P),bool); c=np.hypot(P[:,0]+60,P[:,1]-560); b=np.hypot(P[:,0]-1000,P[:,1]+1450); near=(c<1050)|(b<750); n+=len(P); print(f"    {k:9s} {len(P):6d} ({near.sum()} close-up)",flush=True)
+        P=np.concatenate(L); near=np.zeros(len(P),bool); c=np.hypot(P[:,0]+60,P[:,1]-560); b=np.hypot(P[:,0]-1000,P[:,1]+1450); near=(c<1050)|(b<750)|((abs(P[:,0]-205)<230)&(abs(P[:,1]-3480)<760))|(np.hypot(P[:,0]+2760,P[:,1]-2085)<260); n+=len(P); print(f"    {k:9s} {len(P):6d} ({near.sum()} close-up)",flush=True)
         for q,s in((near,""),(~near,"_far")):
             if q.any(): instancer("trees_"+k+s,TREES[k][0](bool(s)),P[q,:3],P[q,3:6],P[q,6:9],col)
     say(f"{n} plants"); _furniture(M,R,box,col,r,say); return n

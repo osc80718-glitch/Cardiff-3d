@@ -8,7 +8,7 @@ import cathays as CP
 from cathays import *
 import bay as BY
 from bay import text_poly, ring_, plant
-LV=([-20,50],[14.6,15.75])                                                      # track level: flat through the station, then up to the Penarth Road bridge
+LV=([-20,50],[12.3,12.6])                                                      # track level: flat through the station, then up to the Penarth Road bridge
 def zr(x): return np.interp(x,*LV)
 def zp(x): return zr(x)+1.1                                                     # platform surface, .9 above the rail
 FORM=[(-259.5,-197.5),(-194.4,-196.0),(-138.9,-197.4),(-128.5,-197.4),(-86.3,-195.7),(-79.2,-194.8),(-79.3,-192.0),(-46.4,-189.0),(-42.7,-191.6),(-38.2,-191.2),(-19.7,-188.6),(4.2,-182.9),(34.2,-174.2),(33.4,-171.0),(44.4,-167.7),
@@ -46,7 +46,7 @@ def double_arrow(k,f,a,z,h,m,o=.03):
     L=lambda p:LineString([(a+x*w,z+y*h) for x,y in p]).buffer(t*.55,cap_style="flat",join_style="mitre"); rel(k,f,shapely.union_all(bars+[L([(-.05,1.0),(.62,.70),(-.62,.30),(.05,0)])]),0,o,m)
 
 # ====================================================================== the front: booking hall and its wings
-HG=11.3                                                                          # paving level at the front doors
+HG=8.65                                                                          # paving level at the front doors
 NE,NW,SW,SE=(-42.0,-105.9),(-100.7,-108.5),(-99.9,-122.0),(-41.4,-119.3)
 def parapet(k,f,z,h=1.15,m=ST,sp=3.6,a0=0.0,a1=None,t=.34,grille="stn_dark"):
     """stone parapet pierced by square openings with iron grilles (front and back faces, coping)"""
@@ -511,7 +511,7 @@ def bbc_sign(k,f,a,z,s=1.0):
 def bbc(col):
     """BBC Cymru Wales, from photographs: blue glass hall under a thin oversailing roof on tall white columns, rounded pale concrete towers at the
     corners, and big concrete frames with bronze louvres above them along the north and east sides"""
-    G=11.9; k=K("central_square_bbc",(0,0),0,G); Q={}
+    G=8.3; k=K("central_square_bbc",(0,0),0,G); Q={}
     for b in table("building_part"):
         if b["id"][:4] in("d868","a5b5","2ba1","04ad","cdd6") and geom_xy(b["geometry"]).distance(Point(-107,-32))<60: Q[b["id"][:4]]=max(polys(geom_xy(b["geometry"]).simplify(.3)),key=lambda q:q.area)
     u=np.array((.917,.3995)); v=np.array((-.3995,.917)); H=35.0

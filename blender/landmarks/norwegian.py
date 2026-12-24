@@ -6,7 +6,7 @@ from common import *
 ID="90ab6e5d-7d6f-473b-9bc3-59f256c46f6c"
 B0=np.array([1104.2,-1732.9]); _t=math.atan2(8.3,14.5); EA=np.array([math.cos(_t),math.sin(_t)]); EB=np.array([EA[1],-EA[0]])   # a: ENE along the nave, b: SSE
 def W(a,b): return B0+a*EA+b*EB
-G=7.2; FL=G+.45                                  # terrace level = floor level
+G=9.05; FL=G+.45                                  # terrace level = floor level
 # heights above FL
 NE,NR=3.75,8.75; XE,XR=3.15,7.15; TE,TS=8.7,13.3   # nave eave/ridge, extension eave/ridge, tower eave, spire tip
 NL,NW=16.7,7.3; TA0,TA1,TB1=.38,3.2,10.8; XA0,XA1,XB=2.95,13.55,16.68

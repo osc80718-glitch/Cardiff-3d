@@ -11,7 +11,10 @@ from shapely.ops import substring
 from scipy.interpolate import LinearNDInterpolator
 class K(K):
     def prism(s,p,*a,**q): return super().prism(p if hasattr(p,"exterior") else Polygon(p),*a,**q)
-LAKE=21.8; PZ=22.66                                                    # lake level; top of the promenade
+import survey
+LAKE=20.1; PZ=21.78; CZ=21.05; DZ=20.45                               # surveyed: lake level; promenade; cafe floor; quay by the boathouses
+def pz(x): return np.interp(x,[112,118,125,131,137,250,262,284],[23.3,22.95,22.5,22.1,PZ,PZ,21.88,21.93])      # the promenade climbs to its gates
+def PZF(d=0.): return lambda x,y:pz(np.asarray(x,float))+d
 IDS="ecec2 00b28 171ef e81b4 4666f 8a616 cff54 14a22 15c26 e592f 48de9 0328f 31312 a9a3c 1032b".split()
 BOX=sbox(-60,2450,620,4350)
 @functools.lru_cache(None)
@@ -39,14 +42,17 @@ def hole():
     lake=RAW("4bf8e","water"); top=Polygon([(112.6,3291),(127,3291.4),(127,3289.2),(136.2,3289),*TOE,(276.6,3301),(284.4,3290.2),(284.4,3276),(268,3268),(258,3265),(166.8,3264),(150,3264.4),(112.6,3264)])
     top=shapely.union_all([top,RAW('d6e2f','land'),RAW('4bf8e','water').intersection(sbox(143,3289,277,3300)).difference(Polygon(TOE+[(277,3310),(143,3310)]))]); c=cmain(); low=c.intersection(sbox(100,3213,300,3300)).buffer(.9,join_style="mitre")
     g=shapely.union_all([top,Polygon(FORE),low]); g=max(polys(g.buffer(.2).buffer(-.2)),key=lambda p:p.area); return Polygon(g.exterior)
+def _sv(x,y):
+    """surveyed ground averaged over a 3 m patch"""
+    x=np.asarray(x,float); y=np.asarray(y,float); v=np.stack([survey.dtm(x+a,y+b) for a in(-1,0,1) for b in(-1,0,1)]); return np.nanmean(v,0)
 @functools.lru_cache(None)
 def _tin():
-    h=hole(); b=shapely.segmentize(h.exterior,1.0); a=shapely.get_coordinates(b); z=ground_z(a[:,0],a[:,1]); lk=RAW("4bf8e","water").exterior
-    n=(shapely.distance(lk,shapely.points(a))<.6)|(a[:,1]>3286); z=np.where(n,PZ-.03,z); P=[np.column_stack([a,z])]
-    s=shapely.segmentize(LineString(FENCE_S),1.5); s_=shapely.get_coordinates(s); P.append(np.column_stack([s_,np.full(len(s_),PZ-.03)])); P.append(np.column_stack([shapely.get_coordinates(shapely.segmentize(LineString(off(FENCE_S,.9,False)),1.5)),np.full(len(shapely.get_coordinates(shapely.segmentize(LineString(off(FENCE_S,.9,False)),1.5))),PZ-.12)]))
-    t=[(x,y-9.5) for x,y in s_ if 150<x<262]; P.append(np.array([(x,y,float(ground_z(x,y))+.3) for x,y in t]))                 # toe of the steep part of the bank
-    P.append(np.array([(x,y,PZ-.06) for x in np.arange(114,127,2.) for y in np.arange(3267,3279,2.)])); P.append(np.array([(131.5,3278,22.35),(131.8,3274,21.95),(132,3270,21.5),(132.4,3266,21.0),(127.5,3266,22.3)]))
-    P=np.vstack(P); _,i=np.unique(np.round(P[:,:2],2),axis=0,return_index=True); return LinearNDInterpolator(P[i,:2],P[i,2])
+    """the dam: level promenade between its two railings, the real bank below it"""
+    h=hole(); a=shapely.get_coordinates(shapely.segmentize(h.exterior,1.0)); lk=RAW("4bf8e","water").exterior; pro=Polygon(FENCE_S+FENCE_N[::-1]).buffer(1.0)
+    n=((shapely.distance(lk,shapely.points(a))<.6)|(a[:,1]>3286))&(a[:,0]>136); z=np.where(n,pz(a[:,0])-.03,ground_z(a[:,0],a[:,1])); P=[np.column_stack([a,z])]
+    s_=shapely.get_coordinates(shapely.segmentize(LineString(FENCE_S),1.5)); P.append(np.column_stack([s_,pz(s_[:,0])-.03])); e=shapely.get_coordinates(shapely.segmentize(LineString(off(FENCE_S,.9,False)),1.5)); P.append(np.column_stack([e,pz(e[:,0])-.12]))
+    b=h.bounds; X,Y=[v.ravel() for v in np.meshgrid(np.arange(b[0]+1,b[2],2.),np.arange(b[1]+1,b[3],2.))]; k=shapely.contains_xy(h.buffer(-1.2),X,Y)&~shapely.contains_xy(pro.buffer(.8),X,Y)&~shapely.contains_xy(cmain().buffer(1.6),X,Y)&(Y<3282.5); P.append(np.column_stack([X[k],Y[k],np.minimum(_sv(X[k],Y[k]),pz(X[k])+.2)]))
+    P=np.vstack(P); P=P[np.isfinite(P[:,2])]; _,i=np.unique(np.round(P[:,:2],2),axis=0,return_index=True); return LinearNDInterpolator(P[i,:2],P[i,2])
 def gz(x,y):
     """ground height anywhere in the park, with the dam's bank inside hole()"""
     x=np.asarray(x,float); y=np.asarray(y,float); g=np.asarray(ground_z(x,y),float).copy(); m=shapely.contains_xy(hole(),x,y)
@@ -210,7 +216,7 @@ def dam(col):
     k=K("roath_dam"); H=hole(); fs=[(p[0],p[1]) for p in FENCE_S]; C=cmain().buffer(.02)
     prom=Polygon(off(fs,.35,False)+[(284.4,3290.2),(276.4,3300.9)]+FENCE_N[::-1]+[(143.4,3289.4),(136.2,3289.2),(127,3289.4),(127,3291.2),(112.6,3291)]).buffer(0).intersection(H.buffer(.05)); bank=H.difference(prom).difference(C).difference(Polygon(FORE).buffer(.02))
     mid=LineString(FENCE_S[1:4]+[(268,3287.4)]); north=mid.buffer(5.5); inner=Polygon([(143.4,3282.4),(173,3284.2),(258,3287.2),(284.4,3286),(284.4,3289),(271,3294.2),(262,3290.8),(218.4,3289.4),(143.4,3287.2),(112.6,3289.4),(112.6,3281.6)])
-    plane(k,prom.difference(inner),const(PZ),"rp_pave",30); plane(k,inner,const(PZ),"rp_tar",30)
+    plane(k,prom.difference(inner),PZF(),"rp_pave",30); plane(k,inner,PZF(),"rp_tar",30)
     wet=H.intersection(Polygon(TOE+[(280,3304),(280,3312),(143.2,3312)])).difference(Polygon(FORE).buffer(.02)); plane(k,wet,const(LAKE),"water_bay",40); bank=bank.difference(wet).difference(Polygon(FENCE_N+TOE[::-1]).buffer(.03)); plane(k,bank,gz,"g_lawn_",2.0)
     # paths down the bank: from the café end beside the cascade, and at the east end to the playground
     for r,g in rows("segment"):
@@ -219,9 +225,9 @@ def dam(col):
     # sloping stone apron down to the lake, with the coping the railing stands on
     n=60; t=LineString(off(TOE,-.0,False)); u=LineString(FENCE_N); A=[u.interpolate(i/n,True).coords[0] for i in range(n+1)]; B=[t.interpolate(i/n,True).coords[0] for i in range(n+1)]
     k.add([(*p,PZ-.12) for p in A]+[(*p,LAKE-.12) for p in B]+[(*p,LAKE-1.3) for p in B],[(j*(n+1)+i,j*(n+1)+i+1,(j+1)*(n+1)+i+1,(j+1)*(n+1)+i)[::-1] for j in range(2) for i in range(n)],"rp_rubble")
-    I=off(FENCE_N,.28,False); O=off(FENCE_N,-.14,False); plane(k,Polygon(O+I[::-1]).buffer(0),const(PZ+.05),"rp_cope",20); skirt(k,O,const(PZ-.3),const(PZ+.05),"rp_cope",False,True); skirt(k,I,const(PZ-.1),const(PZ+.05),"rp_cope",False)
-    railing(k,FENCE_N,PZ+.05); railing(k,FENCE_S[1:4],PZ); railing(k,FENCE_S[3:],PZ,skip=[(278.6,3283.6,2.2)])
-    railing(k,[(127.2,3291.2),(127.2,3289.5),(136.1,3289.4)],PZ)
+    I=off(FENCE_N,.28,False); O=off(FENCE_N,-.14,False); plane(k,Polygon(O+I[::-1]).buffer(0),PZF(+.05),"rp_cope",20); skirt(k,O,PZF(-.3),PZF(+.05),"rp_cope",False,True); skirt(k,I,PZF(-.1),PZF(+.05),"rp_cope",False)
+    railing(k,FENCE_N,PZ+.05); railing(k,FENCE_S[1:4],PZF()); railing(k,FENCE_S[3:],PZF(),skip=[(278.6,3283.6,2.2)])
+    railing(k,[(127.2,3291.2),(127.2,3289.5),(136.1,3289.4)],PZF())
     # the mapped planters, alternately near the lake and near the bank, with benches between them
     G=np.random.default_rng(5); cols=(["rp_f1","rp_f5","rp_f2"],["rp_f2","rp_f4","rp_f1"],["rp_f3","rp_f6","rp_f5"])
     PL=sorted([g for g in find("land_use","flowerbed",(144,3280,262,3292))],key=lambda g:g.centroid.x)
@@ -229,14 +235,14 @@ def dam(col):
         c=g.centroid; f0=np.array(g.minimum_rotated_rectangle.exterior.coords)[:3]; e_=max((f0[1]-f0[0],f0[2]-f0[1]),key=lambda v:np.hypot(*v)); planter(k,c.x,c.y,PZ,math.atan2(e_[1],e_[0]),2.9,1.0,cols[i%3],i)
     for g in find("infrastructure","bench",(137,3281,276,3300)):
         q=min((LineString(FENCE_S),LineString(FENCE_N)),key=lambda l:l.distance(g)); p=q.interpolate(q.project(g)); d=(p.x-g.x,p.y-g.y); L=math.hypot(*d) or 1; bench(k,g.x,g.y,math.atan2(-d[1],-d[0]) if L<1.8 else math.atan2(d[1],d[0]),z=PZ)
-    for x,y in((139.2,3287.6),(141.2,3286.4),(138.4,3281.6),(127.6,3286.8),(262.8,3288.0),(266,3291.2)): pot(k,x,y,PZ)
+    for x,y in((139.2,3287.6),(141.2,3286.4),(138.4,3281.6),(127.6,3286.8),(262.8,3288.0),(266,3291.2)): pot(k,x,y,float(pz(x)))
     finger(k,141.8,3281.4,PZ); [bin_(k,x,y,PZ) for x,y in((150.6,3289.3),(200.8,3284.2),(241.5,3292.0),(170.4,3289.9))]; k.finish(col)
     # gates at both ends
     k=K("roath_dam_gates")
     for i in("15c26","e592f","48de9"):
-        c=RAW(i).centroid; pier(k,c.x,c.y,PZ-.4)
+        c=RAW(i).centroid; pier(k,c.x,c.y,float(pz(c.x))-.4)
     q=[p for p in polys(shapely.union_all([g for r,g in rows("building") if 282<g.centroid.x<285 and 3284<g.centroid.y<3292]))]
-    for p in q: pier(k,p.centroid.x,p.centroid.y,PZ-.4)
+    for p in q: pier(k,p.centroid.x,p.centroid.y,float(pz(p.centroid.x))-.4)
     k.finish(col)
 def pier(k,x,y,z,h=2.6):
     k.bx(x,y,z,1.02,1.02,.5,"rp_stone"); k.bx(x,y,z+.5,.82,.82,h-.5,"rp_stone"); k.bx(x,y,z+h,1.06,1.06,.16,"rp_stone"); k.bx(x,y,z+h+.16,.9,.9,.3,"rp_stone",0,.25,.25)
@@ -279,7 +285,7 @@ def spillway(col):
     for p,q in zip(M,M[1:]):
         [k.beam((*p,LAKE+u),(*q,LAKE+u),.008 if u<.6 else .016,"rp_mesh",3) for u in(.06,.17,.28,.39,.5,.6)]; n=max(2,int(np.hypot(*(q-p))/.13)); [k.beam((*(p+(q-p)*i/n),LAKE+.05),(*(p+(q-p)*i/n),LAKE+.6),.005,"rp_mesh",3) for i in range(1,n)]
     # walls of the forebay: high stone wall to the flower bed on the west, lower to the promenade on the east
-    ww=[(136.25,3304.6),(136.25,3289.2),(136.95,3289.0),(136.95,3279.7)]; skirt(k,ww,const(LAKE-1.6),const(PZ+.02),"rp_rubble",False,True); ew=[(142.95,3279.8),(142.95,3289.4),(143.3,3290.9)]; skirt(k,ew,const(LAKE-1.6),const(PZ+.02),"rp_rubble",False,True)
+    ww=[(136.25,3304.6),(136.25,3289.2),(136.95,3289.0),(136.95,3279.7)]; skirt(k,ww,const(LAKE-1.6),PZF(+.02),"rp_rubble",False,True); ew=[(142.95,3279.8),(142.95,3289.4),(143.3,3290.9)]; skirt(k,ew,const(LAKE-1.6),PZF(+.02),"rp_rubble",False,True)
     # the cascade proper: steps at the mapped weirs, levels falling to the brook
     WE=[]
     for r,q in rows("infrastructure"):
@@ -311,7 +317,7 @@ def spillway(col):
         skirt(k,i,cz,lambda x,y:zi,"rp_cope",False,True); V=[(*p,z) for p,z in zip(i,zi)]+[(*p,z) for p,z in zip(o,zi)]+[(*p,z-.5) for p,z in zip(o,zi)]; k.add(V,[(j,j+n,j+1+n,j+1) for j in range(n-1)]+[(j+n,j+2*n,j+1+2*n,j+1+n) for j in range(n-1)],"rp_cope")
         keep.append((i,o,zi))
     # the promenade bridge over the top of the cascade: stone abutments, steel beam and slab
-    k.bx(140,3280.3,PZ-.34,6.6,.7,.36,"rp_cope"); k.bx(140,3284.6,PZ-.5,6.3,8.2,.3,"rp_iron"); [k.bx(x,3279.9,LAKE-3.6,1.2,1.5,PZ-LAKE+3.62,"rp_stone") for x in(136.25,143.75)]; plane(k,sbox(136.2,3279.9,143.4,3289.3),const(PZ+.012),"rp_pave",30); k.bx(140,3289.2,PZ-.34,6.6,.5,.36,"rp_cope")
+    k.bx(140,3280.3,PZ-.34,6.6,.7,.36,"rp_cope"); k.bx(140,3284.6,PZ-.5,6.3,8.2,.3,"rp_iron"); [k.bx(x,3279.9,LAKE-3.6,1.2,1.5,PZ-LAKE+3.62,"rp_stone") for x in(136.25,143.75)]; plane(k,sbox(136.2,3279.9,143.4,3289.3),PZF(+.012),"rp_pave",30); k.bx(140,3289.2,PZ-.34,6.6,.5,.36,"rp_cope")
     railing(k,[(136.3,3289.25),(143.4,3289.3)],PZ); 
     # park fences each side of the cascade, and shrubs and ivy along the east wall
     for i,(a_,o,zi) in enumerate(keep):
@@ -330,7 +336,7 @@ def hiproof(k,ring_,z,rise,ov=.7,m="rp_tile",fascia="rp_wood",vent=None):
     for p in O: k.beam((*p,z+.03),(c.x,c.y,z+rise+.03),.06,m,5)
     if vent: k.bx(c.x,c.y,z+rise-.5,vent,vent,1.0,"rp_pale"); [k.bx(c.x,c.y,z+rise-.02+.14*i,vent+.05,vent+.05,.05,"rp_mesh") for i in range(3)]; k.bx(c.x,c.y,z+rise+.5,vent+.24,vent+.24,.4,"lead",0,.08,.08)
 def cafe(col):
-    k=K("roath_cafe"); g=PZ+.02; R=ring("4666f"); E=edges(R)
+    k=K("roath_cafe"); g=CZ; R=ring("4666f"); E=edges(R)
     P=Polygon(R); k.prism(off(R,.12),g-1.6,g+.1,"rp_rubble")
     for f in E:                                                                        # octagonal pavilion: wine-red panels below dark arched windows
         rbox(k,f,0,f.L,g,g+.95,-.2,0,"rp_red"); rbox(k,f,0,f.L,g+.95,g+1.02,-.2,.05,"white_wood"); rbox(k,f,0,f.L,g+2.75,g+3.1,-.2,.02,"rp_red"); n=max(2,round(f.L/1.25)); s=f.L/n
@@ -360,7 +366,7 @@ def cafe(col):
     # lawn and circular flower bed behind the forebay wall
     b=find("land_use","flowerbed",(128,3294,134.5,3303.5))[0]; blooms(k,b.buffer(-.1),gz,["rp_f3","rp_f3","rp_f6"],620,4,.3,.07); k.finish(col)
     k=K("roath_kiosk")                                                                                              # brick kiosk by the bridge; the matching toilets; the little block at the east end
-    for i,h,rise,ov in(("cff54",2.75,1.45,.75),("14a22",2.75,2.0,.8)): brick_pav(k,ring(i),PZ,h,rise,ov,i=="cff54")
+    for i,h,rise,ov in(("cff54",2.75,1.45,.75),("14a22",2.75,2.0,.8)): brick_pav(k,ring(i),{"cff54":22.2,"14a22":22.55}[i],h,rise,ov,i=="cff54")
     k.finish(col); k=K("roath_east_lodge"); R=ring("0328f",.5); brick_pav(k,R,gz(*np.mean(R,axis=0))-.1,2.8,2.2,.5,False); k.finish(col)
 def brick_pav(k,R,g,h,rise,ov,serve):
     for i,f in enumerate(edges(R)):
@@ -386,7 +392,7 @@ def parasol(k,x,y,z,m):
 # ================================================================= boathouses, landing stage, boats
 def deck(col):
     """the raised viewing deck over the landing stage: cast-iron columns and brackets, boarded floor, railings, stairs, a Welsh flag"""
-    k=K("roath_boat_deck"); g=PZ-.02; z=g+2.85; B=np.asarray(shapely.geometry.polygon.orient(RAW("00b28").minimum_rotated_rectangle,1.0).exterior.coords)[:4]; E=edges([tuple(p) for p in B]); lng=[f for f in E if f.L>20]
+    k=K("roath_boat_deck"); g=DZ; z=g+2.95; B=np.asarray(shapely.geometry.polygon.orient(RAW("00b28").minimum_rotated_rectangle,1.0).exterior.coords)[:4]; E=edges([tuple(p) for p in B]); lng=[f for f in E if f.L>20]
     P=RAW("00b28").simplify(.4); R=[c[:2] for c in shapely.geometry.polygon.orient(P,1.0).exterior.coords][:-1]; plane(k,P,const(z),"rp_deck",60); v,t=earcut(P); k.add(np.column_stack([v,np.full(len(v),z-.1)]),t[:,::-1],"rp_deck")
     for f in edges(R): rbox(k,f,0,f.L,z-.42,z,-.12,.04,"rp_iron"); rbox(k,f,0,f.L,z-.02,z+.03,-.1,.1,"rp_deck")
     q=Polygon(B); I=q.buffer(-.45); A=[f for f in edges([tuple(p) for p in np.asarray(shapely.geometry.polygon.orient(I.minimum_rotated_rectangle,1.0).exterior.coords)[:4]]) if f.L>20]; n=11
@@ -407,8 +413,8 @@ def deck(col):
             q0=a+nn*s*w/2; q1=b+nn*s*w/2; k.beam((*q0,z-.12),(*q1,g-.05),.1,"rp_iron",4); k.beam((*q0,z+1.05),(*q1,g+1.0),.022,"rp_iron",5); [k.beam((*(q0+(q1-q0)*t),z-up*t-.05),(*(q0+(q1-q0)*t),z-up*t+1.03),.01,"rp_iron",3) for t in np.linspace(0,1,24)]
     for i,a in enumerate(np.arange(6,44,7.5)): p=lng[1 if lng[1].n[0]>0 else 0]; x,y,_=p(a,0,-1.0); bench(k,x,y,math.atan2(p.n[1],p.n[0]),z=z)
     pave=P.buffer(1.2,join_style="mitre").intersection(Polygon([(108.9,3330),(121,3330),(126.2,3337),(107.5,3406),(98,3384)])); plane(k,pave,gz,"rp_cope",4,.1); W=lng[0] if lng[0].n[0]<0 else lng[1]
-    for a in np.arange(3,W.L-3,2.3): x,y,_=W(a,0,-1.7); hull(k,x,y,PZ+.26,W.r+pi/2+.12,3.9,1.4,.46,"rp_iron","rp_boat1",None,False,3)                                    # spare boats laid up under the deck
-    for a in np.arange(.5,W.L,1.15): x,y,_=W(a,0,1.5+.25*math.sin(a*7)); SH.append((x,y,PZ-.1,a*3.1,.42+.12*math.sin(a*11)))
+    for a in np.arange(3,W.L-3,2.3): x,y,_=W(a,0,-1.7); hull(k,x,y,DZ+.26,W.r+pi/2+.12,3.9,1.4,.46,"rp_iron","rp_boat1",None,False,3)                                    # spare boats laid up under the deck
+    for a in np.arange(.5,W.L,1.15): x,y,_=W(a,0,1.5+.25*math.sin(a*7)); SH.append((x,y,DZ-.1,a*3.1,.42+.12*math.sin(a*11)))
     c=P.centroid; flagpole(k,c.x+2.0,c.y-3,z,7.5); k.finish(col)
 def flagpole(k,x,y,z,h):
     """white and green flag with a red dragon"""
@@ -421,7 +427,7 @@ def flagpole(k,x,y,z,h):
         for p in polys(D.intersection(sbox(W*i/n,0,W*(i+1)/n,H))): cloth(p,"rp_f5",.012)
 def boathouse(col):
     """the old boathouse standing in the lake: hipped tiled roof, iron columns, dark panels and wire mesh"""
-    k=K("roath_boathouse"); R=ring("e81b4"); B=np.asarray(shapely.geometry.polygon.orient(Polygon(R).minimum_rotated_rectangle,1.0).exterior.coords)[:4]; B=[tuple(p) for p in B]; g=PZ+.03; k.prism(off(B,.25),LAKE-1.3,g,"rp_cope"); h=2.75
+    k=K("roath_boathouse"); R=ring("e81b4"); B=np.asarray(shapely.geometry.polygon.orient(Polygon(R).minimum_rotated_rectangle,1.0).exterior.coords)[:4]; B=[tuple(p) for p in B]; g=DZ+.03; k.prism(off(B,.25),LAKE-1.3,g,"rp_cope"); h=2.75
     for f in edges(off(B,-.55)):
         n=round(f.L/1.6); s=f.L/n
         for i in range(n+1): rbox(k,f,i*s-.07,i*s+.07,g,g+h,-.12,.02,"rp_iron")
@@ -435,7 +441,7 @@ def boathouse(col):
             for s in(-1,1):
                 if 0<a+s*.3<f.L: tube(k,[f(a+s*.06,g+2.1,-.12),f(a+s*.3,g+2.3,-.12),f(a+s*.42,g+2.62,-.12)],[.022]*3,"rp_iron",5); [k.beam(f(a+s*(.2+.08*math.cos(e)),g+2.48+.08*math.sin(e),-.12),f(a+s*(.2+.08*math.cos(e+pi/4)),g+2.48+.08*math.sin(e+pi/4),-.12),.012,"rp_iron",4) for e in np.arange(0,2*pi,pi/4)]
         rbox(k,f,0,f.L,g+2.6,g+2.85,-.2,-.04,"rp_iron")
-    hip4(k,B,g+2.95,2.25,.75,fascia="rp_pale")
+    hip4(k,B,g+2.9,1.65,.75,fascia="rp_pale")
     # the long low boat store against the bank behind the landing (its look is not documented: plain dark boarding, felt roof)
     B=np.asarray(shapely.geometry.polygon.orient(RAW("171ef").minimum_rotated_rectangle,1.0).exterior.coords)[:4]; B=[tuple(p) for p in B]
     for f in edges(B):
@@ -444,7 +450,7 @@ def boathouse(col):
             for a in np.arange(3,f.L-2,4.4): rbox(k,f,a-1.3,a+1.3,g+.05,g+2.2,-.1,.03,"rp_stain2"); rbox(k,f,a-.015,a+.015,g+.05,g+2.2,0,.04,"rp_iron"); [rbox(k,f,a+s*1.33-.05,a+s*1.33+.05,g+.05,g+2.3,-.1,.05,"rp_pale") for s in(-1,1)]; rbox(k,f,a-1.4,a+1.4,g+2.2,g+2.3,-.1,.05,"rp_pale")
     hip4(k,B,g+2.65,.9,.35,"rp_iron","rp_iron")
     # stone edge of the landing stage
-    q=[(126.0,3337.7),(105.0,3415.2),(99.9,3434.3)]; skirt(k,q,const(LAKE-1.2),const(PZ+.06),"rp_rubble",False,False); W=Polygon(q+off(q,-2.6,False)[::-1]).buffer(0); plane(k,W,const(PZ+.07),"rp_cope",30); skirt(k,off(q,-2.6,False),const(PZ-.1),const(PZ+.07),"rp_cope",False,True); k.finish(col)
+    q=[(126.0,3337.7),(105.0,3415.2),(99.9,3434.3)]; skirt(k,q,const(LAKE-1.2),const(DZ+.06),"rp_rubble",False,False); W=Polygon(q+off(q,-2.6,False)[::-1]).buffer(0); plane(k,W,const(DZ+.07),"rp_cope",30); skirt(k,off(q,-2.6,False),PZF(-.1),PZF(+.07),"rp_cope",False,True); k.finish(col)
 def hull(k,x,y,z,yaw,L,W,H,out,inn,cover=None,oars=True,seats=3,clinker=True,bl=.5):
     """a small open boat lofted from sections; yaw = the way the bow points"""
     c,s=math.cos(yaw),math.sin(yaw); P=lambda a,b,h:(x+a*c-b*s,y+a*s+b*c,z+h); n=12; V=[]; m=7
@@ -487,7 +493,7 @@ def people(P,tag,col,seed=4):
 def conservatory(col):
     """the glasshouse: brick plinth, steep glazed sides, shallower glazed roof; gabled entrance wing with its painted front"""
     k=K("roath_conservatory"); B=[(204.35,2954.2),(225.1,2954.8),(223.0,3000.4),(203.0,2999.5)]; f0=Fr(B[0],B[1]); g=float(np.min(gz(*np.array(B).T)))+.12; m=[np.array(p) for p in B]
-    lat=[(0,.95),(.62,3.35),(3.3,4.35),(9.7,6.55)]                                                     # (in from the side, height) of the glazed section
+    lat=[(0,.95),(.62,4.25),(3.3,5.55),(9.7,7.15)]; hu=lambda u:float(np.interp(u,*zip(*lat)))       # (in from the side, height) of the glazed section, fitted to the laser survey
     k.prism(off(B,.06),g-.9,g+.95,"rp_brick"); k.prism(off(B,.1),g+.9,g+1.0,"rp_cope"); W=f0.L; L=np.hypot(*(m[3]-m[0])); n=30
     P=lambda s,t,u,h:tuple((m[0]*(1-t)+m[3]*t if s==0 else m[1]*(1-t)+m[2]*t)+((m[1]-m[0])/W if s==0 else (m[0]-m[1])/W)*u)+(g+h,)
     for s in(0,1):
@@ -495,13 +501,13 @@ def conservatory(col):
             k.add([P(s,0,u0,h0),P(s,1,u0,h0),P(s,1,u1,h1),P(s,0,u1,h1)],[(0,1,2,3)] if s else [(3,2,1,0)],"rp_glaze")
             for i in range(n+1): k.beam(P(s,i/n,u0,h0+.02),P(s,i/n,u1,h1+.02),.032 if i%5 else .06,"rp_wframe",4)
         for u,h in lat: k.beam(P(s,0,u,h),P(s,1,u,h),.06,"rp_wframe",4)
-        for j,(u,h) in enumerate(((.3,2.1),(1.9,3.85),(6.5,5.45))): k.beam(P(s,0,u,h+.02),P(s,1,u,h+.02),.025,"rp_wframe",4)
-        for i in range(2,n-1,4): a,b=P(s,i/n,7.6,5.92),P(s,(i+1.9)/n,7.6,5.92); c,d=P(s,(i+1.9)/n,6.1,5.75),P(s,i/n,6.1,5.75); k.add([a,b,c,d],[(0,1,2,3),(3,2,1,0)],"rp_glaze"); [k.beam(p,q,.03,"rp_wframe",4) for p,q in((a,b),(b,c),(c,d),(d,a))]     # roof vents ajar
-    k.beam(P(0,0,9.95,6.62),P(0,1,9.95,6.62),.1,"rp_wframe",6)
+        for j,(u,h) in enumerate(((.3,2.55),(1.9,hu(1.9)),(6.5,hu(6.5)))): k.beam(P(s,0,u,h+.02),P(s,1,u,h+.02),.025,"rp_wframe",4)
+        for i in range(2,n-1,4): a,b=P(s,i/n,7.6,hu(7.6)+.03),P(s,(i+1.9)/n,7.6,hu(7.6)+.03); c,d=P(s,(i+1.9)/n,6.1,hu(6.1)+.3),P(s,i/n,6.1,hu(6.1)+.3); k.add([a,b,c,d],[(0,1,2,3),(3,2,1,0)],"rp_glaze"); [k.beam(p,q,.03,"rp_wframe",4) for p,q in((a,b),(b,c),(c,d),(d,a))]     # roof vents ajar
+    k.beam(P(0,0,9.95,7.23),P(0,1,9.95,7.23),.1,"rp_wframe",6)
     for t,f in((0,Fr(B[0],B[1])),(1,Fr(B[2],B[3]))):                                                                     # glazed ends
         S_=[(u,h) for u,h in lat]+[(W-u,h) for u,h in lat[::-1]]; G=Polygon(S_); rel(k,f,shapely.affinity.translate(G,0,g),-.02,0,"rp_glaze")
         for a in np.arange(1.3,f.L-.3,1.3): h=G.intersection(LineString([(a,0),(a,9)])).bounds; rbox(k,f,a-.03,a+.03,g+.95,g+h[3],-.02,.05,"rp_wframe")
-        for h in(2.4,3.9,5.3): q=G.intersection(LineString([(-1,h),(30,h)])).bounds; rbox(k,f,q[0],q[2],g+h-.03,g+h+.03,0,.05,"rp_wframe")
+        for h in(2.4,4.25,5.55): q=G.intersection(LineString([(-1,h),(30,h)])).bounds; rbox(k,f,q[0],q[2],g+h-.03,g+h+.03,0,.05,"rp_wframe")
         c=f.L/2; rbox(k,f,c-1.1,c+1.1,g-.1,g+2.4,-.05,.1,"rp_wframe"); rbox(k,f,c-.98,c-.05,g,g+2.25,0,.12,"rp_glaze"); rbox(k,f,c+.05,c+.98,g,g+2.25,0,.12,"rp_glaze")
     # tropical planting seen through the panes
     r=np.random.default_rng(6); I=Polygon(B).buffer(-1.6)
@@ -595,13 +601,8 @@ def bridges(col):
     for t0 in(.12,.36,.6,.83):
         p=a+(b-a)*t0; e=(b-a)/np.hypot(*(b-a)); V=[(*(p-e*.55),w+.34),(*(p+e*.55),w+.34),(*(p+e*.62+dn*.5),w+.22),(*(p-e*.62+dn*.5),w+.22),(*(p+e*.75+dn*1.0),w+.03),(*(p-e*.75+dn*1.0),w+.03),(*(p+e*1.0+dn*1.7),w+.02),(*(p-e*1.0+dn*1.7),w+.02)]; k.add(V,[(3,2,1,0),(5,4,2,3),(7,6,4,5)],"rp_falls")
     k.finish(col)
-def trees(col):
-    """trees the map leaves out but every photograph shows: limes along Lake Road West behind the boathouses, tall pines beyond them, willows at the water"""
-    r=np.random.default_rng(14); W=shapely.union_all([RAW(i).buffer(2.5) for i in("171ef","e81b4","00b28","14a22")])
-    for y in np.arange(3304,3440,13.5):
-        x=float(np.interp(y,[3285,3330,3360,3390,3420,3445],[108,103,97,90,83,81]))+r.uniform(-1,1); TREE.append((("plane","sycamore","lime")[int(r.integers(3))],x,y,float(gz(x,y)),r.uniform(0,6),r.uniform(.7,.9)))
-    for x,y in((79,3462),(83,3478),(78,3490),(88,3500),(84,3515),(95,3522),(90,3535),(101,3545)): TREE.append(("pine",x,y,float(gz(x,y)),r.uniform(0,6),r.uniform(.85,1.12)))
-    for x,y,s in((89,3484,.8),(300,3392,.7),(304,3466,.85)): TREE.append(("willow",x,y,float(gz(x,y)),r.uniform(0,6),s))
+PINES=((79,3462),(83,3478),(78,3490),(88,3500),(84,3515),(95,3522),(90,3535),(101,3545)); WILLOWS=((89,3484),(300,3392),(304,3466))      # seen in photographs; city/trees.py gives the nearest surveyed tree this species
+def trees(col): pass                                                  # every tree comes from the laser survey, see build_trees.py
 def furniture(col):
     """mapped fences, benches, playground, notice boards, bins; people and birds"""
     k=K("roath_fences"); H=hole(); W=shapely.union_all([g for r,g in rows("water") if g.area>30]); seen=[]
@@ -656,7 +657,7 @@ def birds(col):
     P=[]                                                                                                                           # visitors: strolling the promenade, by the café, in the rose garden, on the deck
     for i in range(46): x=r.uniform(146,262); y=np.interp(x,[143,258],[3283.4,3287.2])+r.uniform(.4,5); P.append((x,y,PZ,(pi/2 if r.random()<.5 else -pi/2)+r.normal(0,.3)))
     PL=shapely.union_all([g.buffer(.7) for g in find("land_use","flowerbed",(144,3280,262,3292))]+[g.buffer(.8) for g in find("infrastructure","bench",(137,3281,276,3300))]); P=[p for p in P if not PL.contains(Point(p[:2]))]
-    P+=[(x,y,PZ,r.uniform(0,6.28)) for x,y in((130,3284),(126,3286.5),(133.4,3283),(122,3282),(118,3285),(141,3283.2),(145.2,3285.5),(268,3288),(272,3290))]
+    P+=[(x,y,float(pz(x)),r.uniform(0,6.28)) for x,y in((130,3284),(126,3286.5),(133.4,3283),(122,3282),(118,3285),(141,3283.2),(145.2,3285.5),(268,3288),(272,3290))]
     pth=[g for rr,g in rows("segment") if rr.get("class") in("footway","path") and g.intersects(sbox(100,2950,285,3270)) and g.length>20]
     for i in range(70):
         g=pth[int(r.integers(len(pth)))]; a=r.uniform(1,g.length-1); p,q=g.interpolate(a),g.interpolate(a+.5)
@@ -668,7 +669,7 @@ def birds(col):
     d=RAW("00b28").buffer(-1.2); n=0
     while n<9:
         x,y=r.uniform(108,125),r.uniform(3335,3380)
-        if d.contains(Point(x,y)): P.append((x,y,PZ+2.83,r.uniform(0,6.28))); n+=1
+        if d.contains(Point(x,y)): P.append((x,y,DZ+2.95,r.uniform(0,6.28))); n+=1
     people(P,"walk",col,9)
 PARTS=dict(scott=scott,dam=dam,spillway=spillway,cafe=cafe,deck=deck,boathouse=boathouse,boats=boats,conservatory=conservatory,roses=roses,bridges=bridges,trees=trees,furniture=furniture,birds=birds)
 def falls_mat():
@@ -692,7 +693,4 @@ if __name__=="__main__":
         p=RAW(i); r=[b["id"] for b in table("building") if b["id"].startswith(i) and geom_xy(b["geometry"]).centroid.distance(p.centroid)<3]; I+=r; print(i,r,round(p.area))
     h=[[round(a,2),round(b,2)] for a,b in np.asarray(hole().exterior.coords)[:-1,:2]]
     isl=[[round(a,2),round(b,2)] for a,b in np.asarray(islet().exterior.coords)[:-1,:2]]
-    # clearings: the brook between its bridges, the lawns by the conservatory and rose garden, the foot of the dam, and gaps that let light into the woods
-    br=shapely.union_all([RAW("d59f0","water"),RAW("959b6","water")]); clr=[br.buffer(3.6).simplify(.5),Polygon([(181,2950),(205,2950),(205,3012),(186,3012)]),Polygon([(132,3000),(186,3000),(184,3122),(126,3122)]),sbox(148,3228,262,3268),Polygon([(198,3140),(222,3146),(218,3172),(196,3168)]),Polygon([(180,3196),(200,3203),(192,3226),(172,3218)])]
-    r=np.random.default_rng(9); clr+=[Point(r.uniform(112,280),r.uniform(2950,3270)).buffer(r.uniform(3.5,7),4) for _ in range(75)]; clr=[p for p in polys(shapely.union_all(clr).simplify(.3))]
-    json.dump({"exclude_ids":sorted(set(I)),"ground_holes_xy":[h,isl],"water_holes_xy":[h,isl],"grass_woods_xy":[[[round(a,1),round(b,1)] for a,b in np.asarray(RAW("ede05","land_use").simplify(1).exterior.coords)[:-1,:2]]],"tree_clear_xy":[[[round(a,1),round(b,1)] for a,b in np.asarray(p.exterior.coords)[:-1,:2]] for p in clr]},open(os.path.splitext(os.path.abspath(__file__))[0]+".json","w"),indent=0)
+    json.dump({"exclude_ids":sorted(set(I)),"ground_holes_xy":[h,isl],"water_holes_xy":[h,isl],"grass_woods_xy":[[[round(a,1),round(b,1)] for a,b in np.asarray(RAW("ede05","land_use").simplify(1).exterior.coords)[:-1,:2]]],"tree_species_xy":[[x,y,"pine"] for x,y in PINES]+[[x,y,"willow"] for x,y in WILLOWS]+[[float(np.interp(y,[3285,3330,3360,3390,3420,3445],[108,103,97,90,83,81])),float(y),("plane","lime","sycamore")[int(y)%3]] for y in range(3300,3440,8)]},open(os.path.splitext(os.path.abspath(__file__))[0]+".json","w"),indent=0)

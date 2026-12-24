@@ -9,7 +9,7 @@ from shapely.geometry import Point, LineString
 # ---- frame of the church (fitted to the footprint, see module docstring) ----
 TH = math.radians(-12.45); E = np.array([math.cos(TH), math.sin(TH)]); N = np.array([-E[1], E[0]])
 _o = math.radians(-13.65); ORG = np.array([-2796.4, 2091.2]) + np.array([-math.sin(_o), math.cos(_o)]) * -0.35
-F = 22.1          # church floor / west door sill, m AOD
+F = 19.45         # church floor / west door sill, m AOD (laser survey outside the door)
 def W2(u, v): p = ORG + E*u + N*v; return float(p[0]), float(p[1])
 
 # ---- colours ----

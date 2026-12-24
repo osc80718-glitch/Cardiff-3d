@@ -23,7 +23,7 @@ HA,HB,RC=39.3,60.3,3.0           # half size of the seat line round the pitch, a
 def W(u,v): u=np.asarray(u,float)[...,None]; v=np.asarray(v,float)[...,None]; return C0+u*EU+v*EV
 def P3(u,v,z): p=W(u,v); return (float(p[0]),float(p[1]),float(z))
 def LOC(p): p=np.asarray(p,float)-C0; return float(p@EU),float(p@EV)
-PZ=14.0                          # pitch level: just clear of the (building-biased) terrain model under it, which reaches 13.5 m
+PZ=6.62                          # pitch level in the laser survey (6.5) plus a little to clear the terrain
 MAST_TOP=PZ+83.7
 
 # ---- materials
@@ -515,7 +515,7 @@ def build_apron(col,ol):
     mb.finish(col)
 
 # ---- Cardiff Arms Park
-APC=np.array([-385.88,288.81]); AU=np.array([math.cos(.4491),math.sin(.4491)]); AV=np.array([-AU[1],AU[0]]); APZ=12.6
+APC=np.array([-385.88,288.81]); AU=np.array([math.cos(.4491),math.sin(.4491)]); AV=np.array([-AU[1],AU[0]]); APZ=6.5
 def AW(u,v): return APC+u*AU+v*AV
 def terrace(mb,foot,front,n,dep,z0,rise,seat=None,aisle=9.0,base=None,d0=0.0,tread="concrete",first=0):
     """stepped rows parallel to any front polyline (which must overshoot the footprint), clipped to the footprint. Returns the top level."""

@@ -7,7 +7,7 @@ from shapely.geometry import Point
 from shapely.ops import unary_union, substring
 import random, shapely.affinity
 
-G = 12.3
+G = 11.7
 # ---- castle materials: name -> (sRGB, roughness, metallic, texture kind)
 OWN = {
  "castle_lias": ((166,162,146),.93,0,"ashlar"), "castle_brown": ((112,97,76),.95,0,"rubble"), "castle_tile": ((150,66,48),.8,0,"plain"), "castle_shutter": ((84,86,104),.7,0,"boards"), "castle_roman": ((122,110,90),.95,0,"rubble"), "castle_red": ((136,82,68),.9,0,"ashlar"),
