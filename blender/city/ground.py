@@ -338,6 +338,12 @@ def banks(res, U, H, R, col):
             strip(q,[(.0,g-.9),(.42*D+N1*.12*D,w+Hh*(.40+.2*N1)),(.76*D+N2*.2*D,y),(D,w-.8)],["g_bank","g_bankearth","g_mud"],mb)
             q=st==2; strip(q,[(-1.4,g+.06),(.05*D,g-.12),(.38*D+N1*.1*D,w+Hh*(.60+.16*N2)),(.72*D+N2*.1*D,w+Hh*.2+.3*N1),(D,w-1.)],["g_rock"]*4,mb)
             q=st==3; strip(q,[(-2.2,g+.07),(.03*D,g-.4),(.14*D+N1*.08*D,w+Hh*(.62+.1*N2)),(.30*D+N2*.08*D,w+np.minimum(Hh*.25,4)),(.68*D,w+1.1+.5*N1),(1.25*D,w-.8)],["g_bank","g_cliff","g_cliff","g_cliff","g_shingle"],mb)
+            # a quay that turns into a sloping bank ends in a masonry wing wall
+            pv=np.roll(np.arange(n),1); wall=np.isin(st,(0,4)); prof={1:[(0*D,g),(.06*D,g-.06),(.45*D+N1*.12*D,w+Hh*(.50+.22*N1)),(.76*D+N2*.2*D,np.minimum(y,g-.1)),(D,w-.8)],2:[(0*D,g),(.05*D,g-.12),(.38*D+N1*.1*D,w+Hh*(.60+.16*N2)),(.72*D+N2*.1*D,w+Hh*.2+.3*N1),(D,w-1.)],
+                3:[(0*D,g),(.03*D,g-.4),(.14*D+N1*.08*D,w+Hh*(.62+.1*N2)),(.30*D+N2*.08*D,w+np.minimum(Hh*.25,4)),(.68*D,w+1.1+.5*N1),(1.25*D,w-.8)],5:[(0*D,g-.9),(.42*D+N1*.12*D,w+Hh*(.40+.2*N1)),(.76*D+N2*.2*D,y),(D,w-.8)]}
+            for i in np.nonzero((m|m[pv])&(wall!=wall[pv]))[0]:
+                c=[(float(d[i]),float(z[i])) for d,z in prof[int(st[pv[i]] if wall[i] else st[i])]]; lo=float(w[i])-1.3; o=lambda d,z:(p[i,0]+nn[i,0]*d,p[i,1]+nn[i,1]*d,z)
+                rk.quads(np.array([[o(d0,z0+.12),o(d1,z1+.12),o(d1,min(lo,z1)),o(d0,lo)] for (d0,z0),(d1,z1) in zip(c[:-1],c[1:])]),"pennant",0.,0.)
             for i in np.nonzero(m&(st==2))[0]:                          # armour stone
                 L=float(np.hypot(*(p[j[i]]-p[i]))); c=rng.poisson(L*D[i]*(.20 if kind[i]=="sea" else .24))
                 for _ in range(c):
