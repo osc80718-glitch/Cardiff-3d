@@ -18,6 +18,16 @@ def tallest_first(G,ok,k,lo,hi,hmin,c0=.9):
         if m is None: y,x=np.ogrid[-n:n+1,-n:n+1]; m=disc[q]=(x*x+y*y<=(q*.95)**2*1.0)
         a,b,e,f=max(0,i-n),min(hh,i+n+1),max(0,j-n),min(ww,j+n+1); B[a:b,e:f]|=m[a-i+n:b-i+n,e-j+n:f-j+n]
     return np.array(out).reshape(-1,2)
+def impostors(H,C,T,top,rad):
+    """things the satellite shows no leaves on and the laser finds man-made: new roofs, tanks, vans, masts, cranes, even the big wheel at the Bay"""
+    c=nd.maximum_filter(C,size=11)[T[:,0],T[:,1]]; out=np.zeros(len(T),bool); g=np.arange(-1,2)
+    for n in np.nonzero(c<2)[0]:
+        a,b=T[n]; t=top[n]; w=max(int(np.ceil(min(max(rad[n],2),5)))+2,8); P=H[max(0,a-w):a+w+1,max(0,b-w):b+w+1]; S=np.lib.stride_tricks.sliding_window_view(P,(3,3)); m=S.mean((2,3)); gx=(S*g[None,None,None,:]).sum((2,3))/6; gy=(S*g[None,None,:,None]).sum((2,3))/6
+        s=(S-m[...,None,None]-gx[...,None,None]*g-gy[...,None,None]*g[:,None]).std((2,3)); y,x=np.ogrid[:s.shape[0],:s.shape[1]]; y=y+1+max(0,a-w)-a; x=x+1+max(0,b-w)-b; v=int(np.ceil(min(max(rad[n],2),5)))+1; near=(np.abs(y)<=v)&(np.abs(x)<=v); q=s[near&(S.min((2,3))>.55*t)]
+        if len(q)<2: out[n]=t>=7; continue                                # too thin to have a surface: a mast or a cable
+        q=np.median(q); roof=((np.abs(m-t)<2.5)&(s<.08)).sum()                # smooth surface at the same height right beside it
+        out[n]=q<.17 or (t>=9 and roof>=14) or (c[n]<1 and ((t>=15 and q<.30) or t>=25))
+    return out
 def main():
     A,N,x0,y0=_s(); H=np.nan_to_num(np.array(N)); h,w=H.shape; C=canopy(x0,y0,w,h); bl=raster([geom_xy(b["geometry"]) for b in table("building")],x0,y0,h,w,False); wet=raster([g for r in table("water") for g in [geom_xy(r["geometry"])] if "Polygon" in g.geom_type and g.area>300],x0,y0,h,w)
     M=nd.median_filter(H,3); off=nd.binary_dilation(bl,iterations=1); M[off]=0; M[nd.binary_dilation(np.nan_to_num(np.array(A),nan=9)<3.4,iterations=5)]=0          # nothing grows below high tide: those are piers and lock walls
@@ -33,6 +43,7 @@ def main():
     from scipy.spatial import cKDTree
     rad=np.sqrt(area/math.pi); K=cKDTree(T); nn,ix=K.query(T,k=7); big=(top[ix]*.74>top[:,None])&(nn<rad[ix]*1.05+rad[:,None]*.55)&(rad[:,None]<3.3)&(rad[ix]>rad[:,None]*1.15); own=np.where(big.any(1),ix[np.arange(len(T)),np.argmax(big,1)],-1); g=own>=0; np.add.at(area,own[g],area[g]*.8); T,top,area=T[~g],top[~g],area[~g]; print("merged",int(g.sum()))
     low=(M>=.9)&(M<3.0)&(rough>.16)&(C>=1)&~wet&~tree; low=nd.binary_opening(low,iterations=1); L=tallest_first(nd.gaussian_filter(np.where(low,M,0),.8),low,.5,1.8,2.6,.8,1.0)
+    bad=impostors(H,C,T,top,np.sqrt(area/math.pi)); print("not trees after all",int(bad.sum())); T,top,area=T[~bad],top[~bad],area[~bad]
     xy=lambda q:np.column_stack([q[:,1]+x0+.5,q[:,0]+y0+.5]).astype("f4"); np.savez_compressed(DATA+"/trees.npz",tree=np.column_stack([xy(T),top,np.sqrt(area/math.pi)]).astype("f4"),shrub=np.column_stack([xy(L),M[L[:,0],L[:,1]]]).astype("f4")); np.save(DATA+"/_treemask.npy",np.packbits(tree,axis=1))
     print("trees",len(T),"height pct",np.percentile(top,[5,25,50,75,95]).round(1),"crown r",np.percentile(np.sqrt(area/math.pi),[5,25,50,75,95]).round(1),"shrubs",len(L))
 if __name__=="__main__": main()

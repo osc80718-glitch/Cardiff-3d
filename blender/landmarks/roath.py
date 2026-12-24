@@ -65,6 +65,7 @@ def mats():
         ("rp_boat1",(126,56,30),.35,"plain"),("rp_boat2",(170,98,40),.35,"plain"),("rp_boat3",(196,34,30),.35,"plain"),("rp_pale",(214,206,190),.7,"plain"),("rp_oar",(216,180,122),.6,"plain"),("rp_ped1",(206,40,30),.35,"plain"),("rp_ped2",(30,142,96),.35,"plain"),("rp_ped3",(232,176,40),.35,"plain"),("rp_ped4",(40,150,196),.35,"plain"),
         ("rp_pot",(176,132,98),.85,"plain"),("rp_box",(120,128,48),.9,"leaf"),("rp_f1",(202,44,84),.7,"plain"),("rp_f2",(230,150,168),.7,"plain"),("rp_f3",(238,206,98),.7,"plain"),("rp_f4",(242,236,220),.7,"plain"),("rp_f5",(168,18,30),.7,"plain"),("rp_f6",(238,166,104),.7,"plain"),("rp_rock",(116,104,86),.92,"rubble"),
         ("rp_stone",(190,180,158),.85,"ashlar"),("rp_wood",(98,58,40),.7,"plain"),("rp_wframe",(222,226,224),.5,"plain"),("rp_pur",(78,44,84),.7,"plain"),("rp_stain",(72,60,50),.85,"boards"),("rp_stain2",(52,50,48),.7,"boards"),("rp_bark",(128,112,92),.95,"plain"),("rp_soil",(70,54,42),.95,"ground"),("rp_teal",(58,128,108),.5,"plain"),("rp_duck",(120,100,80),.8,"plain"),("rp_goose",(138,126,110),.85,"plain"),("rp_slime",(74,76,56),.95,"rubble")): mat(n,c,r,.6 if n=="rp_gold" else 0,kind=kd)
+    for n,c,r in(("rp_cane",(84,82,48),.6),("rp_leaf1",(86,112,54),.45),("rp_leaf2",(122,88,54),.48),("rp_faded",(168,134,92),.85),("rp_silver",(158,170,146),.7)): mat(n,c,r,0,kind="plain")
     mat("rp_glass",(196,214,214),.12,0.0,kind="glass")
 
 # ================================================================= shared small things
@@ -254,8 +255,17 @@ def planter(k,x,y,z,yaw,l,w,cols,seed):
         for i in range(n): rel(k,q,shapely.affinity.translate(full.difference(ar),i*b,z),0,.035,"rp_iron"); [rbox(k,q,i*b+a-.012,i*b+a+.012,z+.14,z+.6,0,.012,"rp_iron") for a in np.arange(.14,b-.1,.11)]; [disc(k,q,i*b+a,z+.58,[(.055,.036),(.055,.05),(.035,.05),(.035,.036)],"rp_gold",12,False) for a in(.1,b-.1)]
     P=Polygon([R(-l/2+.1,-w/2+.1),R(l/2-.1,-w/2+.1),R(l/2-.1,w/2-.1),R(-l/2+.1,w/2-.1)]); k.prism(list(P.exterior.coords)[:-1],z+.7,z+.8,"earth"); blooms(k,P,z+.8,cols,230,seed,.30,.075)
     g=np.random.default_rng(seed+50)
-    for i in range(60):                                                                                      # trailing silver foliage over the rim
-        q=edges(list(P.exterior.coords)[:-1])[int(g.integers(4))]; a=g.uniform(0,q.L); p=q(a,z+.8,.13); ell(k,(p[0],p[1],z+.72-g.uniform(0,.22)),(.06,.06,.08),"rp_f4" if i%3==0 else "leaf",5,3)
+    U=lambda v:v/(np.linalg.norm(v)+1e-9); V={"rp_silver":[],"rp_leaf1":[],"rp_f4":[],cols[1]:[]}; E=edges(list(P.exterior.coords)[:-1])
+    for i in range(int(16*(l+w))):                                            # trailing silver foliage and small flowers over the rim
+        q=E[int(g.integers(4))]; a=g.uniform(0,q.L); A,B=np.array(q(a,0,0)[:2]),np.array(q(a,0,.1)[:2]); o=np.array([*U(B-A),0]); d=np.array([-o[1],o[0],0]); p=np.array([*A,z+.8]); drop=g.uniform(.06,.34); sil=g.random()<.55; pts=[p,p+o*.10+[0,0,.045],p+o*.15+[0,0,-.03]]; pts+=[p+o*(.15+.012*n)+d*g.normal(0,.012)+[0,0,-.03-.05*n] for n in range(1,int(drop/.05)+1)]
+        for n in range(1,len(pts)):
+            for _ in range(3):
+                h=U(o*g.uniform(.1,1)+d*g.uniform(-1,1)+np.array([0,0,g.uniform(-.7,.35)])); t=U(np.cross(h,[0,0,1.])); b=pts[n]+g.normal(0,.008,3); L=g.uniform(.03,.05); V["rp_silver" if sil else "rp_leaf1"].append((b,b+h*L*.5+t*L*.36,b+h*L,b+h*L*.5-t*L*.36))
+            if g.random()<.45:                                                # a five-petalled flower facing outwards
+                m=cols[1] if g.random()<.4 else "rp_f4"; h=U(o+d*g.uniform(-.5,.5)+np.array([0,0,g.uniform(0,.6)])); t=U(np.cross(h,[0,0,1.])); u=np.cross(t,h); b=pts[n]+h*.035; f0=g.uniform(0,6); r_=g.uniform(.016,.024)
+                for e in range(5): f=f0+e*2*pi/5; x_=t*math.cos(f)+u*math.sin(f); y_=-t*math.sin(f)+u*math.cos(f); V[m].append((b-h*.004,b+x_*r_*.7+y_*r_*.55,b+x_*r_*1.15+h*.004,b+x_*r_*.7-y_*r_*.55))
+    for m,L in V.items():
+        if L: n=len(L); k.add(np.array(L).reshape(-1,3),[(4*i,4*i+1,4*i+2,4*i+3) for i in range(n)],m)
 def pot(k,x,y,z):
     lathe(k,x,y,z,[(.26,0),(.34,.3),(.4,.5),(.4,.58),(.36,.58),(.34,.52)],16,"rp_pot",merge=True,cap=False); k.frustum(x,y,z+.48,z+.54,.35,.35,"earth",14); SH.extend([(x,y,z+.34,x,.36),(x+.03,y,z+.62,x+2,.27)])
 def finger(k,x,y,z):
@@ -285,7 +295,9 @@ def spillway(col):
     for p,q in zip(M,M[1:]):
         [k.beam((*p,LAKE+u),(*q,LAKE+u),.008 if u<.6 else .016,"rp_mesh",3) for u in(.06,.17,.28,.39,.5,.6)]; n=max(2,int(np.hypot(*(q-p))/.13)); [k.beam((*(p+(q-p)*i/n),LAKE+.05),(*(p+(q-p)*i/n),LAKE+.6),.005,"rp_mesh",3) for i in range(1,n)]
     # walls of the forebay: high stone wall to the flower bed on the west, lower to the promenade on the east
-    ww=[(136.25,3304.6),(136.25,3289.2),(136.95,3289.0),(136.95,3279.7)]; skirt(k,ww,const(LAKE-1.6),PZF(+.02),"rp_rubble",False,True); ew=[(142.95,3279.8),(142.95,3289.4),(143.3,3290.9)]; skirt(k,ew,const(LAKE-1.6),PZF(+.02),"rp_rubble",False,True)
+    ww=[(136.25,3304.6),(136.25,3289.2),(136.95,3289.0),(136.95,3279.7)]; wt=lambda x,y:np.maximum(PZF(+.02)(x,y),np.where(np.asarray(y)>3289.3,np.asarray(gz(x,y))+.10,0.)); wq=shapely.get_coordinates(LineString(ww).segmentize(1.)); skirt(k,wq,const(LAKE-1.6),wt,"rp_rubble",False,True)
+    wq=shapely.get_coordinates(LineString([(136.25,3304.7),(136.25,3289.4)]).segmentize(1.)); n=len(wq); h=wt(*wq.T); L=lambda dx,dz:np.column_stack([wq[:,0]+dx,wq[:,1],h+dz]); k.add(np.vstack([L(.06,-.14),L(.06,.02),L(-.34,.02),L(-.34,-.3)]),[(j*n+i,j*n+i+1,(j+1)*n+i+1,(j+1)*n+i) for j in range(3) for i in range(n-1)],"rp_cope")          # flat coping up to the lawn
+    ew=[(142.95,3279.8),(142.95,3289.4),(143.3,3290.9)]; skirt(k,ew,const(LAKE-1.6),PZF(+.02),"rp_rubble",False,True)
     # the cascade proper: steps at the mapped weirs, levels falling to the brook
     WE=[]
     for r,q in rows("infrastructure"):
@@ -580,7 +592,6 @@ def rose_bush(t,g,c):
 def roses(col):
     """seventy mapped beds: dark crumbly soil almost level with the lawn and bushes in bloom, one or two varieties to a bed"""
     import trees as TR, bpy
-    for n,cc,ro in(("rp_cane",(84,82,48),.6),("rp_leaf1",(86,112,54),.45),("rp_leaf2",(122,88,54),.48),("rp_faded",(168,134,92),.85)): mat(n,cc,ro,0,kind="plain")
     k=K("roath_rose_beds"); C=["rp_f1","rp_f2","rp_f3","rp_f4","rp_f5","rp_f6"]; r=np.random.default_rng(31); by={(c,v):[] for c in C for v in range(3)}; beds=[g for g in find("land_use","flowerbed",(110,2935,195,3146)) if g.area>4]; clod=[]
     for g in beds:
         for p in polys(g):

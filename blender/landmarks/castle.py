@@ -416,7 +416,7 @@ def build_keep(col):
     for s in(-1,1):
         g=Polygon([(STAIR0-u*a+v*b*s) for a,b in((.2,w),(L-.5,w),(L-.5,w+.65),(.2,w+.65))]).buffer(0); ruin(mb,g,.75,1.75,.8,seed=20+s,drop=3.2,zf=stair_z)
         mb.beam(F(.4,s*(w-.12),G+1.45),F(L-.6,s*(w-.12),KTOP+.95),.03,"black_metal",6); [mb.beam(F(a,s*(w-.12),stair_z(*(STAIR0-u*a))),F(a,s*(w-.12),stair_z(*(STAIR0-u*a))+1.0),.022,"black_metal",5) for a in np.linspace(.4,L-.6,9)]
-    side=-v if -v[0]<0 else v; w0=STAIR0-u*5.0+side*3.4; W=ngon(*w0,2.0); zz=stair_z(*w0); ruin(mb,W.difference(ngon(*w0,1.25)),.5,1.5,.8,seed=31,drop=3,zf=lambda x,y:zz); mb.flat(ngon(*w0,1.3),zz-.6,"castle_void")
+    side=-v if -v[0]<0 else v; w0=STAIR0-u*5.0+side*3.4; W=ngon(*w0,2.0); zz=stair_z(*w0); ruin(mb,W.difference(ngon(*w0,1.25)),.5,1.5,.8,seed=31,drop=6.5,zf=lambda x,y:zz); mb.flat(ngon(*w0,1.3),zz-.6,"castle_void")
     b0,b1=np.array((-246.4,583.8)),STAIR0-u*.2; d=unit(b1-b0); Lb=float(np.hypot(*(b1-b0))); r=math.atan2(d[1],d[0]); n=np.array((-d[1],d[0])); zd=G+.42
     for s in(-1,0,1): mb.box(*((b0+b1)/2+n*s*.95),zd-.38,Lb,.2,.3,"castle_oak",r)
     for i in range(int(Lb/.2)): x=b0+d*(.1+.2*i); mb.box(*x,zd-.08+rng.uniform(-.006,.006),.185,2.5,.07,"wood_dark",r)

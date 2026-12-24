@@ -15,8 +15,10 @@ Client's main requirement: realistic, like real life; everything compared with r
 - NOT from Google's 3D tiles on the client's page: Google's terms forbid tracing or measuring them. The client can compare by eye and report what looks wrong.
 
 **The survey in the code**
-- `survey.py` looks up ground and height at a point. `build_trees.py` finds 221,000 trees with height and crown width; only the low undergrowth in woods is invented. Species are a guess, helped by the map and `tree_species_xy`.
-  Check: 92 % of the satellite map's canopy (5 m and up) lies under a listed tree, and 90 % of listed trees over 8 m also show on the satellite map (centre: 88 % and 85 %). Not fully independent, as the satellite map settled the doubtful ones.
+- `survey.py` looks up ground and height at a point. `build_trees.py` finds 213,000 trees with height and crown width; only the low undergrowth in woods is invented. Species are a guess, helped by the map and `tree_species_xy`.
+  Check: 92 % of the satellite map's canopy (5 m and up) lies under a listed tree, and 91 % of listed trees over 8 m also show on the satellite map (centre 89 % and 87 %, Bay 77 % and 81 %: much there was planted or built after 2016). Not fully independent, as the satellite map settled the doubtful ones.
+- `impostors()` in `build_trees.py` throws out some 8,200 things the laser took for trees and the satellite does not show: new roofs, tanks, vans, masts, cranes, the big wheel at the Bay. A few may be left.
+- Still water (lakes, ponds, the castle moat) stands at its surveyed level: `still()` in `city/ground.py`. Ponds lying deep in the ground get banks sloping outwards.
 - `city/measured.py` gives ordinary buildings their eaves, roof slope, ridge direction, hips and stepped parts. Checked in three areas: middle error about 0, typical miss 0.4 to 0.6 m, 90 % within 1.1 to 1.9 m. 179 mapped shapes where nothing stands are left out.
 - `fit.py` bends finished landmarks to surveyed heights (`refit`), swaps guessed flat roofs for surveyed levels (`restep`) or adds only the higher parts (`upper`). Rules sit at the end of each landmark's `build`.
 - `check_survey.py <landmark> <out.png> [step]` compares a landmark with the survey, building by building. Trees over a roof give a false high "top". `viewpoint.py` finds camera spots with a clear view.
@@ -40,13 +42,13 @@ layer turns into bungalows; list their ids in the landmark's json.
 - Every landmark has been compared by eye with photographs and its heights compared with the laser survey. Most main buildings are within 1 to 2 m. Known differences left:
   museum high part 25 m against 30 surveyed (perhaps scaffolding); Hayes South flats about 5 m high in the middle; Old Library top 3 m low; Tank Tower at the castle 17 m against 23; small railway offices 2 to 3 m out;
   stadium: two 7 m wide outer strips stand at 18 to 21 m but the model's roof covers them at 33 m; some small waterfront huts 2 to 3 m out; cricket ground: some stands 1 to 4 m out; a few odd ordinary buildings, e.g. near (598,281), (631,74), (112,82).
-- The survey is from 2020 to 2022: anything built or felled since then is missing or out of date.
+- The survey is from 2020 to 2022: anything built or felled since then is missing or out of date. Buildings that are not on the map are missing even if the survey shows them.
 - cathays: elevations of the Law Courts, University, Glamorgan, Bute, Temple of Peace and Registry are from general knowledge; window counts and sculpture are approximate.
 - bay: line breaks of the inscription are from memory; the Senedd wind cowl is simplified; small waterfront slabs are assumed to be seats.
 - streets: 86 fronts have their own description from a Cadw text, a photo or both (`SPEC`); the other 143 are typical Cardiff fronts picked by a hash of the building id, so they are plausible, not portraits. Most shop names are generic.
   `inner()` draws the blocks behind the street fronts that the arcades run through, so daylight reaches the arcade roofs.
 - centre: the inside of St David's Centre is not modelled (only its glass roof); St David's Hall and the backs of the shopping centre are simplified.
-- roath: lake, promenade, gardens and weir stand on surveyed levels (lake 20.1 m, promenade 21.8 m).
+- roath: lake, promenade, gardens and weir stand on surveyed levels (lake 20.1 m, promenade 21.8 m). Rose varieties and colours are picked at random within the mapped beds. Real blades of grass (`turf`) only on the lawns round the rose garden and conservatory; other lawns are a surface.
   Lighthouse sizes are scaled from its door in photographs; the plaque's words are only suggested by lines. The long store beside the boathouse (171efab8) is a guess: no photograph shows it. Playground equipment is typical, not a copy.
   The bowling greens, tennis courts and wild gardens come from the ordinary city layers only; their pavilions are plain buildings.
 - Extra keys in a landmark's json: `water_holes_xy` (water the landmark draws itself), `ground_holes_xy` (ground it draws itself), `tree_clear_xy` (no trees), `grass_woods_xy` (grass instead of leaf litter under trees), `tree_species_xy` (kinds of tree seen in photographs).
