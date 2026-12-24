@@ -97,9 +97,9 @@ function Setup.models(map: Instance): { [string]: BasePart }
 	local count, mended = 0, 0
 	local sizes = data("sizes")
 	local seen: { [string]: boolean } = {}
+	-- which file is each of them? the one that shares most names; a fresh import takes the place of the copy from last time
+	local files: { [string]: Instance } = {}
 	for root in roots do
-		local ok, why = place(root)
-		-- which of the files is this? the one that shares most names
 		local file, best = "", 0
 		for f, list in sizes do
 			local n = 0
@@ -108,7 +108,28 @@ function Setup.models(map: Instance): { [string]: BasePart }
 			end
 			if n > best then file, best = f, n end
 		end
-		assert(not seen[file], "CardiffMap: " .. file .. " was imported twice: delete one of the two copies and run this again")
+		local other = files[file]
+		if other then
+			local mine, theirs = root.Parent == home, other.Parent == home
+			assert(mine ~= theirs, "CardiffMap: " .. file .. " was imported twice: delete one of the two copies and run this again")
+			print("CardiffMap:", file, "- the new import replaces the old one")
+			if mine then root:Destroy() else other:Destroy(); files[file] = root end
+		else
+			files[file] = root
+		end
+	end
+	for file, root in files do
+		local ok, why = place(root)
+		-- the markers carry a code that changes whenever the file does
+		local fresh = false
+		for _, d in root:GetDescendants() do
+			if string.match(d.Name, "^MARK_O") and (sizes[file] or {})[d.Name] then fresh = true end
+		end
+		if not fresh then
+			warn("CardiffMap:", file, "is an old copy: import the new file and run this again")
+			root.Parent = home
+			continue
+		end
 		seen[file] = true
 		print("CardiffMap:", file, if ok then "lined up" else "NOT LINED UP", why)
 		root.Parent = home
@@ -147,15 +168,18 @@ function Setup.models(map: Instance): { [string]: BasePart }
 						d.Material = (Enum.Material :: any)[l[1]]
 						d.Color = Color3.fromRGB(l[2], l[3], l[4])
 						if key == "water" then d.Reflectance = 0.15 end
+						if string.match(key, "^s_glass") then d.Reflectance = 0.12 end
+						if key == "s_shopglass" then d.Transparency = 0.6; d.Reflectance = 0.08; d.CastShadow = false end
+						if string.match(key, "^s_lamp") then d.CastShadow = false end
 					end
-					local ground = l and not string.match(key, "^[wrfpl]_")
+					local ground = l and not string.match(key, "^[wrfpls]_")
 					if ground then d.CastShadow = false end
 				end
 				if d:IsA("MeshPart") then
 					try(function() (d :: any).CollisionFidelity = Enum.CollisionFidelity.Box end)
 					-- roofs, thin sheets and railings are seen from both sides
-					if string.match(d.Name, "^[rlp]_") then try(function() (d :: any).DoubleSided = true end) end
-					try(function() (d :: any).RenderFidelity = if string.match(d.Name, "^[Tl]_") then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Precise end)
+					if string.match(d.Name, "^[rlp]_") or string.match(d.Name, "^s_shopglass") then try(function() (d :: any).DoubleSided = true end) end
+					try(function() (d :: any).RenderFidelity = if string.match(d.Name, "^[Tls]_") then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Precise end)
 				end
 			end
 		end

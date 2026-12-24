@@ -1,6 +1,6 @@
 """Step 3: write the files for Studio: models (map/*.glb) and the set-up package's data (work/data/*.json).   pack.py [part ...]"""
 from core import *
-import pickle, shapely
+import pickle, shapely, hashlib
 from PIL import Image
 from collections import defaultdict
 OUT = os.path.join(RBX, "map"); os.makedirs(OUT, exist_ok=True); os.makedirs(f"{WORK}/tex", exist_ok=True); os.makedirs(f"{WORK}/data", exist_ok=True)
@@ -11,8 +11,9 @@ LOOK = {"asphalt": ("Asphalt", (74,74,77)), "asphalt2": ("Asphalt", (92,91,91)),
 MARKS = (("MARK_O", (0., 0.)), ("MARK_E", (700., 0.)), ("MARK_N", (0., 700.))); MARKZ = 60.
 def cube(c, s): x, y, z = c; v = np.array([(a, b, d) for d in (-1, 1) for b in (-1, 1) for a in (-1, 1)])*s/2+(x, y, z); return v[np.array([(0,2,1),(1,2,3),(4,5,6),(5,7,6),(0,1,4),(1,5,4),(2,6,3),(3,6,7),(0,4,2),(2,4,6),(1,3,5),(3,7,5)])]
 def marks(g):
-    m = g.material("mark", (255, 0, 255))
-    for n, (x, y) in MARKS: P = cube((x, y, MARKZ), 1.); g.add(n, P, np.zeros((12, 3, 2)), m)
+    """three corner cubes; their names carry a short code of the contents, so that the set-up script can tell an old copy of a file from the new one"""
+    m = g.material("mark", (255, 0, 255)); tag = hashlib.md5(bytes(g.bin)).hexdigest()[:6]
+    for n, (x, y) in MARKS: P = cube((x, y, MARKZ), 1.); g.add(f"{n}_{tag}", P, np.zeros((12, 3, 2)), m)
 REPORT = {}
 def big(P): return float(np.ptp(P.reshape(-1, 3), axis=0).max()) > 2040*STUD
 def put(g, group, P, uv, m, smooth=False, tile=TILE):
@@ -55,5 +56,6 @@ def landmarks():
         n = f"l_{i:02d}"; LOOK[n] = (m, c); P = np.concatenate(v).astype(float); P = P[(P[...,0].mean(1) > AREA[0]-150)]; put(g, n, P, np.zeros((len(P), 3, 2)), g.material(n, c, double=True), tile=533)
     json.dump({k: v for k, v in LOOK.items() if k[:2] == "l_"}, open(f"{WORK}/landmark_look.json", "w")); finish(g, "4_landmarks.glb")
 if __name__ == "__main__":
-    for p in sys.argv[1:] or ("ground", "buildings", "landmarks"): globals()[p]()
-    f = f"{WORK}/landmark_look.json"; LOOK.update({k: (m, tuple(c)) for k, (m, c) in json.load(open(f)).items()} if os.path.exists(f) else {}); json.dump({k: [m, *c] for k, (m, c) in LOOK.items()}, open(f"{WORK}/data/look.json", "w"))
+    for p in sys.argv[1:] or ("ground", "buildings", "landmarks"):
+        if p != "look": globals()[p]()
+    f = f"{WORK}/landmark_look.json"; LOOK.update({k: (m, tuple(c)) for k, (m, c) in json.load(open(f)).items()} if os.path.exists(f) else {}); f = f"{WORK}/street3d_look.json"; LOOK.update({k: (v[0], tuple(v[1:])) for k, v in json.load(open(f)).items()} if os.path.exists(f) else {}); json.dump({k: [m, *c] for k, (m, c) in LOOK.items()}, open(f"{WORK}/data/look.json", "w"))

@@ -54,6 +54,13 @@ def split(P, uv, tile=TILE):
     return out
 
 # ---------------------------------------------------------------- glTF
+def creased(V, N, deg):
+    """corner normals averaged over the faces that meet there at less than deg"""
+    q = np.unique(np.round(V*100).astype(int), axis=0, return_inverse=True)[1].ravel(); A = np.linalg.norm(np.cross(V[1::3]-V[0::3], V[2::3]-V[0::3]), axis=1).repeat(3); o = np.argsort(q, kind="stable"); c = np.bincount(q); st = np.concatenate([[0], np.cumsum(c)[:-1]]); M = N.copy(); t = math.cos(math.radians(deg))
+    for k in np.unique(c):
+        if k < 2 or k > 400: continue
+        I = o[st[c == k][:, None]+np.arange(k)]; n = N[I]; w = (np.einsum("aij,akj->aik", n, n) > t)*A[I][:, None, :]; m = np.einsum("aik,akj->aij", w, n); L = np.linalg.norm(m, axis=-1, keepdims=True); M[I] = np.where(L > 1e-9, m/np.maximum(L, 1e-12), n)
+    return M
 def studs(v): v = np.asarray(v, float); return np.stack([v[..., 0], v[..., 2], -v[..., 1]], -1)/STUD
 class GLB:
     def __init__(s): s.bin = bytearray(); s.views = []; s.acc = []; s.mesh = []; s.node = []; s.mat = []; s.img = []; s.tex = []; s.mi = {}
@@ -64,20 +71,23 @@ class GLB:
         d = dict(bufferView=s._view(a.tobytes(), target), componentType=ct, count=len(a), type=typ)
         if mm: d.update(min=[float(q) for q in a.min(0)], max=[float(q) for q in a.max(0)])
         s.acc.append(d); return len(s.acc)-1
-    def material(s, name, rgb=(200, 200, 200), image=None, alpha=False, double=False):
+    def material(s, name, rgb=(200, 200, 200), image=None, alpha=False, double=False, normal=None, rough=.9):
         if name in s.mi: return s.mi[name]
-        lin = [common.srgb(c) for c in rgb]; m = dict(name=name, pbrMetallicRoughness=dict(baseColorFactor=[1, 1, 1, 1] if image else [*lin, 1], metallicFactor=0, roughnessFactor=.9))
-        if image:
-            b = open(image, "rb").read(); s.img.append(dict(bufferView=s._view(b), mimeType="image/png" if image.endswith("png") else "image/jpeg", name=name)); s.tex.append(dict(source=len(s.img)-1, sampler=0)); m["pbrMetallicRoughness"]["baseColorTexture"] = dict(index=len(s.tex)-1)
+        lin = [common.srgb(c) for c in rgb]; m = dict(name=name, pbrMetallicRoughness=dict(baseColorFactor=[1, 1, 1, 1] if image else [*lin, 1], metallicFactor=0, roughnessFactor=rough))
+        def tex(f):
+            s.img.append(dict(bufferView=s._view(open(f, "rb").read()), mimeType="image/png" if f.endswith("png") else "image/jpeg", name=name+("_normal" if f == normal else ""))); s.tex.append(dict(source=len(s.img)-1, sampler=0)); return dict(index=len(s.tex)-1)
+        if image: m["pbrMetallicRoughness"]["baseColorTexture"] = tex(image)
+        if normal: m["normalTexture"] = tex(normal)
         if alpha: m["alphaMode"] = "MASK"; m["alphaCutoff"] = .4
         if double: m["doubleSided"] = True
         s.mat.append(m); s.mi[name] = len(s.mat)-1; return s.mi[name]
-    def add(s, name, P, uv, m, smooth=False, at=None):
-        """P (n,3,3) metres -> one mesh node, stored round its own middle"""
+    def add(s, name, P, uv, m, smooth=False, at=None, crease=None):
+        """P (n,3,3) metres -> one mesh node, stored round its own middle; crease = edges up to so many degrees are shaded round"""
         V = studs(P).reshape(-1, 3); c = (V.min(0)+V.max(0))/2 if at is None else studs(np.asarray(at)); V = V-c; T = uv.reshape(-1, 2).copy()
-        T -= np.floor(uv.min(1)+1e-6).repeat(3, 0); T[:, 1] = 1-T[:, 1]; N = np.cross(V[1::3]-V[0::3], V[2::3]-V[0::3]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); N = N.repeat(3, 0)
+        T -= np.floor(uv.min(1)+1e-6).repeat(3, 0) if crease is None else np.floor(T.min(0)); T[:, 1] = 1-T[:, 1]; N = np.cross(V[1::3]-V[0::3], V[2::3]-V[0::3]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); N = N.repeat(3, 0)
         if smooth:
-            q = np.unique(np.round(V*50).astype(int), axis=0, return_inverse=True)[1].ravel(); S = np.zeros((q.max()+1, 3)); np.add.at(S, q, N); N = S[q]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+            q = np.unique(np.round(V*50).astype(int), axis=0, return_inverse=True)[1].ravel(); S = np.zeros((q.max()+1, 3)); np.add.at(S, q, N); M = S[q]; k = np.linalg.norm(M, axis=1, keepdims=True); N = np.where(k > .2, M/np.maximum(k, 1e-12), N)   # two-sided leaves cancel out: they keep their own direction
+        if crease is not None: N = creased(V, N, crease)
         R = np.concatenate([V, N, T], 1).astype("f4"); _, first, inv = np.unique(np.round(R, 3), axis=0, return_index=True, return_inverse=True); R = R[first]; small = len(R) < 65535; inv = inv.ravel().astype("u2" if small else "u4"); at_ = dict(POSITION=s._acc(R[:, :3], "VEC3", 5126, 34962, True), NORMAL=s._acc(R[:, 3:6], "VEC3", 5126, 34962))
         if np.ptp(uv) > 0: at_["TEXCOORD_0"] = s._acc(R[:, 6:8], "VEC2", 5126, 34962)
         pr = dict(attributes=at_, indices=s._acc(inv, "SCALAR", 5123 if small else 5125, 34963), material=m)
@@ -89,3 +99,6 @@ class GLB:
         t = json.dumps(j, separators=(",", ":")).encode(); t += b" "*(-len(t) % 4); n = 12+8+len(t)+8+len(s.bin)
         with open(f, "wb") as o: o.write(struct.pack("<III", 0x46546C67, 2, n)+struct.pack("<II", len(t), 0x4E4F534A)+t+struct.pack("<II", len(s.bin), 0x004E4942)+bytes(s.bin))
         return n
+def street3d_ids():
+    """the buildings that are modelled in full for Castle Street: id -> (-, -, outline)"""
+    w = set(json.load(open(f"{HERE}/street3d.json"))); return {r["id"]: (None, None, common.geom_xy(r["geometry"])) for r in common.table("building") if r["id"] in w}

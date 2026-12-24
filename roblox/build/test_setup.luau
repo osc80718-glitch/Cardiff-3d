@@ -47,7 +47,8 @@ for _, f in fs.readDir(dir) do
 	m.Parent = workspace
 end
 local jsonService = { JSONDecode = function(_, s) return serde.decode("json", s) end }
-local env = { script = map.Setup, workspace = workspace, game = { GetService = function(_, n) return if n == "HttpService" then jsonService else game:GetService(n) end }, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Instance = Instance, Enum = Enum, warn = function(...) print("WARN", ...); error("warning") end }
+local expected, warned = false, 0
+local env = { script = map.Setup, workspace = workspace, game = { GetService = function(_, n) return if n == "HttpService" then jsonService else game:GetService(n) end }, Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Instance = Instance, Enum = Enum, warn = function(...) print("WARN", ...); if expected then warned += 1 else error("warning") end end }
 env.require = function(m) return luau.load(m.Source, { debugName = m.Name })() end
 local Setup = luau.load(map.Setup.Source, { debugName = "Setup", environment = env, injectGlobals = true })()
 local made = Setup()
@@ -72,3 +73,25 @@ local again = {}
 for _, f in made:GetChildren() do again[f.Name] = #f:GetDescendants() end
 for k, v in c do assert(again[k] == v, k .. " changed on the second run: " .. v .. " -> " .. tostring(again[k])) end
 print("second run gives the same result")
+-- importing a file again: the new copy takes the old one's place and lands exactly there
+local home = made.Models
+local before = #home:GetChildren()
+local first = home:FindFirstChild("7_castle_street.glb")
+local copy = first:Clone()
+each(copy, function(p) p.Size *= 1.7; p.CFrame = CFrame.new(50, 9, 70) * CFrame.Angles(0, 0.8, 0) * CFrame.new(p.CFrame.Position * 1.7) end)
+scales[copy.Name] = 1
+copy.Parent = workspace
+Setup()
+assert(#home:GetChildren() == before and first.Parent == nil and copy.Parent == home, "the new import did not replace the old one")
+local far, seen7 = 0, 0
+for _, d in copy:GetDescendants() do local w = want["7_castle_street.glb/" .. d.Name]; if w and string.sub(d.Name, 1, 5) ~= "MARK_" then seen7 += 1; far = math.max(far, (d.CFrame.Position - w[1]).Magnitude); assert((d.Size - w[3]).Magnitude < 0.06) end end
+assert(seen7 > 20 and far < 0.1, "the new copy is in the wrong place")
+print("import again: replaced,", seen7, "pieces, worst error", string.format("%.4f", far))
+-- an old copy of a file is left alone and reported
+for _, d in copy:GetDescendants() do if string.sub(d.Name, 1, 5) == "MARK_" then d.Name = string.sub(d.Name, 1, 6) end end
+local size0 = copy:FindFirstChildWhichIsA("MeshPart", true).Size
+expected = true
+Setup()
+assert(warned == 2, "an old copy must be reported") -- once as old, once as still missing
+assert(copy:FindFirstChildWhichIsA("MeshPart", true).Size == size0)
+print("old copy: left alone")

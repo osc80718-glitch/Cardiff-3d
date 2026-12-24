@@ -12,12 +12,13 @@ The middle of Cardiff at real size (1 stud = 0.28 m), from Central station up to
 | `4_landmarks.glb` | castle, stadium, Central station, City Hall, museum, St John's and more |
 | `5_trees_and_lamps.glb` | one model of each kind of tree, lamp and traffic light |
 | `6_beyond_the_edge.glb` | plain blocks and land beyond the edge, only to look at |
+| `7_castle_street.glb` | Castle Street in full 3D, from the river bridge to High Street and a little way along Duke Street: real window frames, ledges, doorways, shop interiors, sharp stone and brick |
 | `CardiffMap.rbxm` | the set-up script and its data: driving surface, walls, river, trees, start points |
 
 ## Putting it into Studio
 
 1. Save a copy of the game first (File > Save to File As).
-2. Import the six `.glb` files with **File > Import 3D** (Studio's importer; several can be chosen at once). Leave the settings as they are (**Upload To Roblox** and **Import Only As A Model** both on; if there is a **Scale Unit**, choose Stud). Position, turn and size do not matter: each file carries three small marker cubes and the script lines everything up from them.
+2. Import the seven `.glb` files with **File > Import 3D** (Studio's importer; several can be chosen at once). Leave the settings as they are (**Upload To Roblox** and **Import Only As A Model** both on; if there is a **Scale Unit**, choose Stud). Position, turn and size do not matter: each file carries three small marker cubes and the script lines everything up from them.
 3. Right-click **Workspace > Insert > Insert from File** and choose `CardiffMap.rbxm`.
 4. In the command bar (View > Command Bar), run:
 
@@ -25,8 +26,14 @@ The middle of Cardiff at real size (1 stud = 0.28 m), from Central station up to
    require(workspace.CardiffMap.Setup)()
    ```
 
-   It should print `lined up` six times and then `done`; it says so if a file is missing or was imported twice. It can be run again safely: it only replaces what it made itself.
+   It should print `lined up` seven times and then `done`; it says so if a file is missing, is an old copy or was imported twice. It can be run again safely: it only replaces what it made itself.
 5. Delete the old Baseplate. `Workspace.CardiffMap` can be moved to ServerStorage afterwards.
+
+### Updating a map that is already in the game
+
+Delete the old `CardiffMap` from Workspace (not `Cardiff`), import only the files that changed, insert the new `CardiffMap.rbxm` and run the same line again. Each new file takes the place of its old copy by itself. If a file still needs importing, the script names it.
+
+Changed when Castle Street was added: `2_buildings.glb`, `3_street_fronts.glb`, `5_trees_and_lamps.glb`, `7_castle_street.glb` (new) and `CardiffMap.rbxm`.
 
 Everything lands in `Workspace.Cardiff`:
 
@@ -43,9 +50,9 @@ Everything lands in `Workspace.Cardiff`:
 
 ## How it was made
 
-`build/` holds the scripts (Python with Blender 5 as a module), run in this order: `outline.py`, `ground.py`, `floor.py`, `shells.py`, `photo.py`/`fronts.py`, `walls.py`, `shopfronts.py`, `atlas.py`, `shells.py` again, `landmarks.py`, `plants.py`, `trees_light.py`, `ring.py`, `pack.py`, `data.py`, `package.py`. Checks: `test_setup.luau` runs the set-up script outside Studio on files imported askew; `check_floor.py` compares the invisible floor with the drawn ground; `check_drive.py` drives the middle of every street looking for holes, steps and walls in the way.
+`build/` holds the scripts (Python with Blender 5 as a module), run in this order: `outline.py`, `ground.py`, `floor.py`, `shells.py`, `photo.py`/`fronts.py`, `walls.py`, `shopfronts.py`, `atlas.py`, `shells.py` again, `landmarks.py`, `plants.py`, `trees_light.py`, `ring.py`, `pack.py`, then for Castle Street `street3d_take.py`, `street3d_fronts.py`, `street3d_hotels.py`, `street3d.py`, then `pack.py look`, `data.py`, `package.py`. Checks: `test_setup.luau` runs the set-up script outside Studio on files imported askew; `check_floor.py` compares the invisible floor with the drawn ground; `check_drive.py` drives the middle of every street looking for holes, steps and walls in the way.
 
-Shop names on ordinary streets are made up. Trees stand where the canopy map shows them.
+Castle Street from the bridge to High Street was modelled by eye from photographs on Wikimedia Commons and geograph and from Cadw's listed building descriptions; no photograph is included. The backs, the insides of the shops, the three small houses by Womanby Street and the fronts on Duke Street are partly guesswork. Shop names on ordinary streets are made up. Trees stand where the canopy map shows them.
 
 ## Credits (keep these in the game's description)
 

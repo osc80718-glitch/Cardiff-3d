@@ -111,8 +111,9 @@ if __name__ == "__main__":
         if r["id"] in J_ST:
             g = common.geom_xy(r["geometry"]); c = g.representative_point()
             if g.area > 300 and (r["height"] or 0) > 9 and ((-252 < c.x < 32 and -100 < c.y < 102 and not (-154 < c.x < -61 and -82 < c.y < 17)) or (-217 < c.x < -106 and -239 < c.y < -196)): allround.add(r["id"]); print("office", r["id"][:8], round(g.area), r["height"], common.pname(r), round(c.x), round(c.y))
-    baked = set(J("streets")["exclude_ids"]) | set(J("centre")["exclude_ids"]) | allround; KEEP3D = set(json.load(open(f"{HERE}/keep3d.json"))) if os.path.exists(f"{HERE}/keep3d.json") else set(); baked -= KEEP3D; BIG = allround; own = {r["id"]: common.geom_xy(r["geometry"]) for r in common.table("building") if r["id"] in allround}
-    B.reserved = lambda: (lambda r: ([i for i in r[0] if i not in baked], r[1]))(res()); cl = B.classify
+    baked = set(J("streets")["exclude_ids"]) | set(J("centre")["exclude_ids"]) | allround; KEEP3D = set(json.load(open(f"{HERE}/keep3d.json"))) if os.path.exists(f"{HERE}/keep3d.json") else set(); S3D = set(json.load(open(f"{HERE}/street3d.json"))); KEEP3D |= S3D; baked -= KEEP3D;   # street3d: modelled in full, see street3d*.py
+    BIG = allround; own = {r["id"]: common.geom_xy(r["geometry"]) for r in common.table("building") if r["id"] in allround}
+    B.reserved = lambda: (lambda r: ([i for i in r[0] if i not in baked]+sorted(S3D), r[1]))(res()); cl = B.classify
     def classify(D): cl(D); D.cat[np.isin(D.id.astype(str), list(baked)) & (D.A > 20)] = 3
     B.classify = classify; atlas = f"{WORK}/fronts.pkl"; want = []; pic = pickle.load(open(atlas, "rb")) if os.path.exists(atlas) else None
     def BAKED(F, cur):

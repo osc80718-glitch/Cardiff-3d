@@ -17,11 +17,12 @@ save("deck", d); w = []
 for xa, xb, y, z in F["fill"]: w += r((xa/S, xb/S, -y/S, z/S), 1)
 save("river", w)
 # walls: outlines of blocks of buildings, castle, stadium and station
-feet = [p for i, p, g, c in pickle.load(open(f"{WORK}/feet.pkl", "rb")) if c != 4]; ids = set(sum((json.load(open(f"{BL}/landmarks/{n}.json"))["exclude_ids"] for n in ("castle", "cathays", "stadium", "station", "centre", "streets")), []))
+feet = [p for i, p, g, c in pickle.load(open(f"{WORK}/feet.pkl", "rb")) if c != 4]; ids = set(sum((json.load(open(f"{BL}/landmarks/{n}.json"))["exclude_ids"] for n in ("castle", "cathays", "stadium", "station", "centre", "streets")), [])) | set(json.load(open(f"{HERE}/street3d.json")))
 for b in common.table("building"):
     if b["id"] in ids and b["class"] not in ("roof", "carport") and not b["is_underground"]:
         g = common.geom_xy(b["geometry"])
         if g.area > 40 and g.intersects(BOX): feet.append(g)
+feet.append(shapely.Polygon([(-358.0,432.9), (-359.6,427.3), (-363.7,428.5), (-362.1,434.1)]))   # the Angel Hotel's porch
 if not OL["hole"].is_empty: feet.append(OL["hole"])
 arc = []                                                                       # arcades and covered streets stay open where a street runs through
 roads_ = shapely.union_all([shapely.linestrings(l[5]).buffer(l[2]/2+.3, cap_style="flat") for l in OL["lines"] if len(l[5]) > 1]); U = shapely.union_all([shapely.make_valid(p).buffer(.8, join_style="mitre") for p in feet if p.area > 25], grid_size=.01).buffer(-.8, join_style="mitre"); hit = U.intersection(roads_).area; U = U.difference(roads_); n = 0; W = []
