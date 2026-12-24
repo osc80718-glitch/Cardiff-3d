@@ -298,12 +298,18 @@ def build(col,crop=None):
         m=M.at(P); P=P[np.isin(m,ok)&shapely.contains_xy(box,P[:,0],P[:,1])]; u=(P[:,2]*977.13)%1; v=(P[:,2]*3571.7)%1; w=(P[:,2]*6151.9)%1; n=list(mix); c=np.cumsum([mix[k] for k in n]); s=np.minimum(np.searchsorted(c/c[-1],u),len(n)-1)
         for i,k in enumerate(n):
             q=s==i
-            if q.any(): _,h0,_,lo,hi=TREES[k]; h=(lo+(hi-lo)*(size[0]+(size[1]-size[0])*v[q]))/h0; g=h*(.86+.3*w[q]); x,y=P[q,0],P[q,1]; T[k].append(np.column_stack([x,y,ground_z(x,y)+dz,g,g,h,np.zeros(len(x)),np.zeros(len(x)),w[q]*2*np.pi]))
+            if q.any(): _,h0,_,lo,hi=TREES[k]; h=(lo+(hi-lo)*(size[0]+(size[1]-size[0])*v[q]))/h0; g=h*(.86+.3*w[q]); x,y=P[q,0],P[q,1]; z=ground_z(x,y); z=np.where(shapely.contains_xy(pits,x,y),np.fmin(np.nan_to_num(survey.dtm(x,y),nan=1e9),z),z); T[k].append(np.column_stack([x,y,z+dz,g,g,h,np.zeros(len(x)),np.zeros(len(x)),w[q]*2*np.pi]))
         return P
     tags=lambda q:dict(q.get("source_tags") or []); import survey; sv=np.load(DATA+"/trees.npz"); crc=lambda t:zlib.crc32(t.encode())/2**32
+    pits=[]                                                               # ponds lying deep in the ground: city/ground.py slopes their banks outwards, so plants there stand at the surveyed level
+    for g in M.water:
+        if 30<g.area<4000 and g.length**2/g.area<150:
+            a=shapely.get_coordinates(g.buffer(-.8).segmentize(2.)); v=np.asarray(survey.dtm(a[:,0],a[:,1]),float) if len(a) else a; v=v[np.isfinite(v)]
+            if len(v)>5 and base_z(g)-np.percentile(v,25)>1.2: pits.append(g.buffer(5))
+    pits=shapely.union_all(pits); shapely.prepare(pits)
     def stand(x,y,h,rad,kinds,dz=0.):
         """trees of known height and crown radius (m): each species' model is stretched to fit"""
-        x,y,h,rad,kinds=map(np.asarray,(x,y,h,rad,kinds)); q=np.stack([x,y],1); m=M.at(q); z=ground_z(x,y); lm=m==4; z=np.where(lm,np.fmax(survey.dtm(x,y),z-6),z)       # on a landmark's own ground use the surveyed level
+        x,y,h,rad,kinds=map(np.asarray,(x,y,h,rad,kinds)); q=np.stack([x,y],1); m=M.at(q); z=ground_z(x,y); lm=m==4; z=np.where(lm|shapely.contains_xy(pits,x,y),np.fmax(np.fmin(survey.dtm(x,y),np.where(lm,1e9,z)),z-6),z)       # on a landmark's own ground use the surveyed level
         for k in np.unique(kinds):
             i=kinds==k; _,h0,r0,_,_=TREES[k]; v=h[i]/h0; g=np.clip(rad[i]*1.12/r0,.62*v,1.75*v); w=(np.sin(x[i]*12.9898+y[i]*78.233)*43758.5453)%1; T[k].append(np.column_stack([x[i],y[i],z[i]-.05,g,g,v,np.zeros((i.sum(),2)),w*2*np.pi]))
     # trees whose species the map (or a photograph, in a landmark's json) names
