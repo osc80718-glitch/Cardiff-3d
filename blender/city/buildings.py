@@ -12,7 +12,7 @@ from scipy.sparse.csgraph import connected_components
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import DATA, KX, KY, LON0, LAT0, ground_z, polys, earcut, reserved, mat
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import measured, tanks
+import measured, tanks, roofs
 
 TILE = 500.0
 CENTRE = (-50.0, 400.0); BAY = (1000.0, -1500.0)
@@ -598,7 +598,7 @@ def small(D, E):
 STY = {n:i for i,n in enumerate(("punch","ribbon","curtain","deck","clad","shed","blank","church"))}
 class Rec:
     """rows of numbers collected in Python, handed to the vectorised emitters at the end"""
-    def __init__(s): s.f=[]; s.poly=[]; s.box=[]; s.roof=[]; s.wall=[]
+    def __init__(s): s.f=[]; s.poly=[]; s.box=[]; s.roof=[]; s.wall=[]; s.quads=[]; s.tris=[]
 def zone(D, i): return 3 if (D.dc[i]<1000 or D.db[i]<750) else (2 if (D.dc[i]<2300 or D.db[i]<1300) else 1)
 
 def block_height(D, i, r, tree, kn, near):
@@ -644,6 +644,8 @@ def blocks(D, E):
     for i in can: canopy(D,R,i)
     # hand over
     if R.f: facades(E,np.array(R.f,float))
+    if R.quads: q = np.concatenate([a for a,_,_ in R.quads]); E.quad(q[:,0],q[:,1],q[:,2],q[:,3],np.concatenate([m for _,m,_ in R.quads]),np.concatenate([np.full(len(a),t) for a,_,t in R.quads]))
+    if R.tris: q = np.concatenate([a for a,_,_ in R.tris]); E.tri(q[:,0],q[:,1],q[:,2],np.concatenate([m for _,m,_ in R.tris]),np.concatenate([np.full(len(a),t) for a,_,t in R.tris]))
     if R.wall: w = np.array(R.wall,float); E.wall(w[:,0:2],w[:,2:4],w[:,4],w[:,5],w[:,6].astype(int),w[:,7].astype(int))
     if R.box: w = np.array(R.box,float); ex = np.stack([np.cos(w[:,2]),np.sin(w[:,2])],1); E.box(w[:,0:2],ex,np.stack([-ex[:,1],ex[:,0]],1),w[:,3],w[:,4],w[:,5],w[:,6],w[:,7].astype(int),w[:,9].astype(int),top=w[:,8].astype(int),bottom=False)
     if R.roof: w = np.array(R.roof,float); E.roof(w[:,0:2],w[:,2:4],w[:,4:6],w[:,6:8],w[:,8],w[:,9],w[:,10],w[:,11],w[:,12].astype(int),w[:,13].astype(int),w[:,14].astype(int),w[:,15],w[:,16])
@@ -711,7 +713,7 @@ def one_block(D, R, i, es, h, top, erd, face, r):
     rects = pitched_rects(D,i) if roofk=="pitched" else None
     if roofk=="pitched" and (not rects or sum(q[4] for q in rects)<.80*A): roofk = "flat" if style!="church" else "pitched"; rects = rects if style=="church" else None
     if roofk=="pitched" and not rects: roofk = "flat"
-    parts, fit = None, None
+    parts, fit, pl = None, None, None
     if D.meas[i]:                                                            # what the laser survey says the roof is
         rc = pitched_rects(D,i) if (A<14000 and D.nv[i]<70 and (style=="church" or D.hk[i]<=22)) else None
         if style=="church": h = max(3.2,D.hk[i]*.72)
@@ -720,6 +722,9 @@ def one_block(D, R, i, es, h, top, erd, face, r):
         if fit:
             roofk, rects = "pitched", rc; h = max(2.0,fit["eaves"]-z0); style = "punch" if style in("ribbon","curtain","deck") else style
             if style=="punch" and fit["tan"]<.2 and A>380 and fill>.6 and D.hk[i]<13 and c not in("hotel","apartments","residential","dormitory","office","university","school","college","hospital"): style = "shed"; wall = G("bl_shed1","bl_shed2","bl_shed3","bl_shed4","bl_shed5"); trim = G("bl_red3","bl_buff2","bl_brown1","bl_conc2","bl_red2"); glass = MI["bl_shopglass"]; frame = MI["bl_frame_dark"]
+        elif style!="church" and sp is None and 45<A<3500 and D.hk[i]<=22 and (pl:=roofs.planes(poly,D.th[i])): roofk, rects = "planes", None; style = "punch" if style in("ribbon","curtain","deck") else style; h = max(2.0,D.hk[i]-1)
+        elif style!="church" and sp is None and rc and 30<A<420 and dc>800 and D.step[i]>1.8 and D.hk[i]<13 and sum(q[4] for q in rc)>=.6*A:      # broken surface, no planes: a plain pitched roof at the surveyed height
+            tan = .6; roofk, rects = "pitched", rc; w_ = max(min(q[1]-q[0],q[3]-q[2]) for q in rc); h = max(2.3,D.hk[i]-w_*tan/4); fit = dict(tan=tan,ns=[max(1,round(min(q[1]-q[0],q[3]-q[2])/11)) for q in rc]); style = "punch" if style in("ribbon","curtain","deck") else style
         elif style!="church": roofk, rects = "flat", None; parts = D.parts.get(i); h = max(2.4,D.hk[i]+(par if A>70 and D.hk[i]>4 else .1))
         if h<gf+1: gf = max(2.0,h-.5)
     nf = max(1,int(round((h-(par if roofk=="flat" else .15)-gf)/fh))+1); 
@@ -738,6 +743,7 @@ def one_block(D, R, i, es, h, top, erd, face, r):
             if L[k]<1.5 or h<3: R.wall.append((*P[k],*Q[k],zz,base[2],w_,t)); continue
             sf = 1 if (shopf and rd[k]<20 and fc[k]>.2) else 0
             R.f.append((*P[k],*Q[k],*base,S,w_,glass,frame,trim,ld,t,sf,sp_,ww,wh,sill,balc,sign,int(r[7]*1e6)+k,int(old),int(road)))
+    if pl: surveyed(D,R,i,es,pl,z0,f0,gf,fh,edges,style,erd,face,wall,t,G,old or ci or r[8]<.35,old or r[1]<.5,lod); return
     if parts: stepped(D,R,i,es,parts,z0,f0,gf,fh,par,edges,style,erd,face,wall,t,lod,r)
     else: edges(D.p[es],D.q[es],D.eL[es],D.nb[es],D.cov[es],erd[es],face[es],base,style)
     for ring in (() if parts else poly.interiors):
@@ -778,6 +784,23 @@ def one_block(D, R, i, es, h, top, erd, face, r):
         if ts=="curtain": glass, frame, sp_ = MI["bl_glz1"], MI["bl_clad1"], 1.7
         if name.startswith("altolusso"): wall = MI["bl_white1"]
         b = [htop-3,z0+.1,z0+hh,4.0,(hh-1.1-4)/(nf-1),nf]; shopf = 0; edges(p,q,L,[-1]*n,[0]*n,[99]*n,[0]*n,b,ts); flat_roof(D,R,i,m,z0,z0+hh,1.1,wall,MI["bl_clad1"],t,lod,r,1)
+
+def surveyed(D, R, i, es, pl, z0, f0, gf, fh, edges, style, erd, face, wall, t, G, slate, chim, lod):
+    """a building under the roof planes found in the laser survey: walls run up to the roof, with windows up to the eaves and plain gables above"""
+    m = pl.mesh()
+    if m is None: return
+    Q, sq, T, ts, peak = m; rm = G("bl_slate1","bl_slate2","bl_slate3","bl_slate4") if slate else G("bl_tile1","bl_tile2","bl_tile3","bl_tile4","bl_slate3"); rm = G("bl_sroof1","bl_sroof2","bl_sroof3") if style=="shed" else rm; pick_ = lambda s: np.where(s<.1,MI["bl_felt1"],np.where(s>2.4,wall,rm)).astype(int)
+    if len(Q): R.quads.append((Q,pick_(sq),t))
+    if len(T): R.tris.append((T,pick_(ts),t))
+    todo = [(D.p[k],D.q[k],D.nb[k],D.cov[k],erd[k],face[k]) for k in range(es.start,es.stop)]
+    for rg in D.poly[i].interiors: xy = np.asarray(rg.coords)[:,:2]; todo += [(a,b,-1,0,99,0) for a,b in zip(xy,xy[1:])]
+    for a,b,nb,cov,e_,f_ in todo:
+        if math.hypot(*(b-a))<.05: continue
+        for A,B_,z,pp,zz in pl.eaves(a,b):
+            z = max(z,z0+1.6); hh = z-z0; nf = max(1,int(round((hh-.15-gf)/fh))+1); g_ = gf if nf>1 else max(1.4,hh-.4); fl = (hh-.15-g_)/(nf-1) if nf>1 else fh; edges([A],[B_],[math.hypot(*(B_-A))],[nb],[cov],[e_],[f_],[z0-1,f0,z,g_,fl,nf],style)
+            zz = np.maximum(zz,z); k = (zz[1:]+zz[:-1]-2*z>.02)&(np.hypot(*(pp[1:]-pp[:-1]).T)>.01); L = np.full(len(pp),z); q = np.stack([V3(pp[:-1],L[:-1]),V3(pp[1:],L[1:]),V3(pp[1:],zz[1:]),V3(pp[:-1],zz[:-1])],1)[k]
+            if len(q): R.quads.append((q,np.full(len(q),int(wall)),t))
+    if style=="punch" and lod>=2 and chim and peak[2]-z0<15: R.box.append((peak[0],peak[1],D.th[i],.6,1.3,peak[2]-1.2,peak[2]+1.0,G("bl_red2","bl_brown1","bl_buff2"),MI["bl_pot"],t))
 
 def stepped(D, R, i, es, parts, z0, f0, gf, fh, par, edges, style, erd, face, wall, t, lod, r):
     """a building whose parts stand at different heights: every part gets its own walls and roof, walls between parts start at the lower roof"""
