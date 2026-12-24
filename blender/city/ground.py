@@ -446,6 +446,13 @@ def pitch_mat(r, g):
     if s=="skateboard": return "g_hard"
     if s in("tennis","basketball","netball") and r["surface"]!="recreation_grass": return "g_court"
     return "g_court" if hard and g.area<4000 else "g_pitch"
+def seen_green(R):
+    """grass as the satellite sees it (data/green.npz, June 2023): smooth outlines of open ground that is green, not under trees or roofs"""
+    if not os.path.exists(f"{DATA}/green.npz"): return []
+    import rasterio.features as rf; from affine import Affine; from survey import have, above
+    q=np.load(f"{DATA}/green.npz"); v=nd.zoom(q["v"],4,order=1,grid_mode=True,mode="nearest"); x0,y1=float(q["x0"]),float(q["y1"]); T=Affine(2.5,0,x0,0,-2.5,y1)
+    G=shapely.simplify(shapely.buffer(shapely.buffer(arr([shapely.geometry.shape(s) for s,k in rf.shapes((v>.52).astype("u1"),mask=v>.52,transform=T)]),4.5),-6),.8); out=[]
+    return [g for m in G for g in polys(mpoly(m).intersection(sbox(*R))) if g.area>260]
 def surfaces(D, R, U, H, col):
     rows=land_rows(R); base=NM("ground_base"); lu=NM("ground_landuse"); kt,krot,bc,barea=orient(); rng=np.random.default_rng(11); NL=U if H.is_empty else mpoly(shapely.union(U,H,grid_size=.01))
     # built-up density on a 20 m raster (footprint share), for telling yards from gardens and town from country
@@ -460,6 +467,13 @@ def surfaces(D, R, U, H, col):
         elif c=="park" and a<3000: m="g_garden"
         elif c in("wood","scrub") and not GW.is_empty and GW.contains(whole.representative_point()): m="g_garden"               # planted park: grass, not leaf litter, under the trees
         G.append(g); ar.append(a); spec.append(s); mt.append(names.index(m)); rot.append(obb(whole)[4] if c in("pitch","allotments") else 0.)
+    # school fields, verges and overgrown plots that the map leaves as hard ground or does not mention
+    HARD={"g_campus":"g_lawn","g_hard":"g_lawn","g_yard":"g_rough","g_waste":"g_rough","g_rail":"g_rough"}; P=arr(G) if G else arr([]); hard=[i for i in range(len(G)) if names[mt[i]] in HARD]; tr=shapely.STRtree(P[hard]) if hard else None
+    for g in seen_green(R):
+        G.append(g); ar.append(1e9+g.area); spec.append(("g_lawn",.05,1)); mt.append(names.index("g_lawn" if dens(*g.representative_point().coords[0])>.06 else "g_rough")); rot.append(0.)      # loses to everything the map does know
+        for j in(tr.query(g,predicate="intersects") if tr is not None else ()):
+            i=hard[j]; w=mpoly(g.intersection(P[i]))
+            if w.area>120: G.append(w); ar.append(ar[i]*spec[i][2]*.97); spec.append(("",spec[i][1]+.005,1)); mt.append(names.index(HARD[names[mt[i]]])); rot.append(0.)
     if G:
         G=arr(G); off=np.array([s[1] for s in spec]); mt=np.array(mt); rot=np.array(rot); tint=rng.random(len(G))-.5
         pc,src,ci,whole=D.cut(partition(G,np.array(ar)*np.array([s[2] for s in spec]),NL)); full[ci[whole]]=True; v,t,pi=triangulate(pc); ctr=shapely.get_coordinates(shapely.centroid(pc)); M=mt[src]; RT=rot[src]; q=M==GR

@@ -1,11 +1,11 @@
-# Progress (24 Dec 2026): stages 1 to 5 finished (drafts, the Bay, the station, the city centre, Roath Park); whole model brought to the laser survey; stopped for the client's go-ahead
+# Progress (24 Dec 2026): all six stages finished; the whole city is joined in cardiff.blend
 
 **How to work:** one module at a time, no subagent swarm. Photos: see the last section.
 Most detail in the famous landmarks and city centre, simpler outer suburbs. Commit and push to `blender-cardiff` after every module. Leave `main` and `index.html` alone.
 Client's main requirement: realistic, like real life; everything compared with real pictures, all trees in the right place. Rules and tools: BRIEF.md.
 
 **Fresh machine setup:** Python 3.13 venv, `pip install bpy==5.3.1 pyarrow shapely mapbox_earcut scipy pillow tifffile imagecodecs rasterio pyproj`, then in this order:
-`fetch_data.py`, `fetch_terrain.py`, `fetch_trees.py`, `fetch_lidar.py`, `build_survey.py`, `build_ground.py`, `build_trees.py` (data/ is not committed). BRIEF.md names the old venv path; use the new one.
+`fetch_data.py`, `fetch_terrain.py`, `fetch_trees.py`, `fetch_lidar.py`, `build_survey.py`, `build_ground.py`, `build_trees.py`, `fetch_far.py` (data/ is not committed), then `assemble.py` for cardiff.blend. BRIEF.md names the old venv path; use the new one.
 `fetch_lidar.py` needs `datamap.gov.wales` and `dmwproductionblob.blob.core.windows.net` allowed in the environment's network settings.
 
 **What the model is measured from**
@@ -15,10 +15,12 @@ Client's main requirement: realistic, like real life; everything compared with r
 - NOT from Google's 3D tiles on the client's page: Google's terms forbid tracing or measuring them. The client can compare by eye and report what looks wrong.
 
 **The survey in the code**
-- `survey.py` looks up ground and height at a point. `build_trees.py` finds 213,000 trees with height and crown width; only the low undergrowth in woods is invented. Species are a guess, helped by the map and `tree_species_xy`.
+- `survey.py` looks up ground and height at a point. `build_trees.py` finds 212,600 trees with height and crown width; only the low undergrowth in woods is invented. Species are a guess, helped by the map and `tree_species_xy`.
   Check: 92 % of the satellite map's canopy (5 m and up) lies under a listed tree, and 91 % of listed trees over 8 m also show on the satellite map (centre 89 % and 87 %, Bay 77 % and 81 %: much there was planted or built after 2016). Not fully independent, as the satellite map settled the doubtful ones.
-- `impostors()` in `build_trees.py` throws out some 8,200 things the laser took for trees and the satellite does not show: new roofs, tanks, vans, masts, cranes, the big wheel at the Bay. A few may be left.
+- `impostors()` in `build_trees.py` throws out some 8,500 things the laser took for trees and the satellite does not show: new roofs, tanks, vans, masts, cranes, the big wheel at the Bay. A few may be left.
 - Still water (lakes, ponds, the castle moat) stands at its surveyed level: `still()` in `city/ground.py`. Ponds lying deep in the ground get banks sloping outwards.
+- `seen_green()` in `city/ground.py` lays grass wherever the satellite sees it on open ground (data/green.npz, Sentinel-2, 3 June 2023, 10 m) and the map says only school, university, works, railway, waste ground or nothing: over 110 hectares. Check before this: parks, fields and woods 84 to 99 % green on the satellite, car parks 4 %.
+- `city/horizon.py` is the country out to 25 km: real heights and a Sentinel-2 photo (data/far.*, from `fetch_far.py`; contains modified Copernicus Sentinel data 2023). Beyond the city it is only a picture on the ground: no houses or trees stand there, so Penarth, Rumney and Llanishen are flat close up. `haze()` adds the blue of distance in the compositor; it runs on the processor, not a graphics card.
 - `city/measured.py` gives ordinary buildings their eaves, roof slope, ridge direction, hips and stepped parts. Checked in three areas: middle error about 0, typical miss 0.4 to 0.6 m, 90 % within 1.1 to 1.9 m. 179 mapped shapes where nothing stands are left out.
 - `fit.py` bends finished landmarks to surveyed heights (`refit`), swaps guessed flat roofs for surveyed levels (`restep`) or adds only the higher parts (`upper`). Rules sit at the end of each landmark's `build`.
 - `check_survey.py <landmark> <out.png> [step]` compares a landmark with the survey, building by building. Trees over a roof give a false high "top". `viewpoint.py` finds camera spots with a clear view.
@@ -31,9 +33,11 @@ Client's main requirement: realistic, like real life; everything compared with r
 | landmarks/streets | DONE: 229 fronts on High Street, St Mary Street, Queen Street, the Hayes and round them get proper fronts with lit shops; six Victorian arcades are open and furnished inside; street paving |
 | landmarks/centre | DONE: St John's, Old Library, Market (with its hall), St David's Hall, St David's Centre and flats, John Lewis, Central Library, Alliance, New Theatre, Tabernacle, St David's Cathedral, Capital Tower, Queens Arcade, snack bar, statues, lamps, benches |
 | landmarks/roath | DONE: the valley below the dam, Scott Memorial lighthouse on its rocks, promenade with mapped planters and benches, weir and cascade, café, kiosks, viewing deck and laid-up boats, boathouse, rowing boats and pedalos, conservatory, 70 rose and flower beds, three brook bridges and the rocky weir, playground, fences, visitors, swans, geese, ducks and gulls |
-| assemble.py | sky, sun and exposure done; the FULL build (everything into cardiff.blend) has never been run |
+| city/horizon | DONE |
+| assemble.py | DONE: builds everything in about 7 minutes (5 GB of memory); a picture needs about 10 GB, so run nothing else beside it |
 
-**Next, only when the client says so:** 6 assemble everything, fix clashes, final renders and cardiff.blend.
+**Clashes found and fixed when joining:** shops on the museum's front steps (mapped as a building), the city's grass showing through the cricket field, school fields drawn as paving, dock masts drawn as trees.
+**Possible next steps, only when the client says so:** law courts, university and Temple of Peace closer to photos; Central Square fronts; the 143 made-up shopfronts; house styles by area; any street the client sends photos of.
 
 **Lesson:** always check a landmark with shot.py, not only preview.py. The map often has extra outlines inside a landmark (building parts, plinths) that the houses
 layer turns into bungalows; list their ids in the landmark's json.

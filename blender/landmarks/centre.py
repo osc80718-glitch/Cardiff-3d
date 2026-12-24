@@ -19,7 +19,7 @@ def G_(x,y): return float(ground_z(x,y))+.45
 def mats():
     T.mats()
     for n,c,r,kd in(("cc_lime",(198,190,170),.85,"ashlar"),("cc_rub",(150,138,120),.9,"rubble"),("cc_tile",(98,86,72),.85,"slate"),("cc_pink",(204,180,156),.8,"slabs"),("cc_white",(228,226,218),.7,"plain"),("cc_buff",(206,190,150),.7,"plain"),("cc_dark",(52,54,60),.5,"plain"),("cc_bronze",(74,58,56),.45,"plain"),("cc_rib",(150,146,136),.9,"render"),("cc_tower",(74,65,59),.7,"plain"),
-        ("cc_red",(166,66,48),.85,"brick"),("cc_grey",(116,110,106),.9,"rubble"),("cc_steel",(196,200,202),.25,"plain"),("cc_yel",(214,208,40),.35,"plain"),("cc_enam",(50,110,180),.35,"plain"),("cc_rust",(140,92,62),.6,"plain"),("cc_door",(34,44,96),.5,"plain"),("cc_mag",(188,30,110),.4,"plain"),("cc_mkt",(34,84,66),.45,"plain")): mat(n,c,r,.6 if n=="cc_steel" else 0,kind=kd)
+        ("cc_red",(166,66,48),.85,"brick"),("cc_grey",(116,110,106),.9,"rubble"),("cc_steel",(196,200,202),.25,"plain"),("cc_yel",(214,208,40),.35,"plain"),("cc_enam",(50,110,180),.35,"plain"),("cc_rust",(140,92,62),.6,"plain"),("cc_door",(34,44,96),.5,"plain"),("cc_mag",(188,30,110),.4,"plain"),("cc_mkt",(34,84,66),.45,"plain"),("cc_floor",(62,50,44),.38,"plain"),("cc_brass",(176,134,62),.3,"plain"),("cc_v1",(222,112,28),.5,"plain"),("cc_v2",(160,34,30),.35,"plain"),("cc_v3",(104,140,48),.5,"plain"),("cc_v4",(228,190,58),.5,"plain"),("cc_v5",(72,36,64),.3,"plain"),("cc_v6",(158,122,80),.8,"plain"),("cc_v7",(184,124,64),.7,"plain")): mat(n,c,r,.6 if n=="cc_steel" else .9 if n=="cc_brass" else 0,kind=kd)
     for n,c in(("cc_green",(96,150,138)),("cc_g1",(44,96,150)),("cc_g2",(92,164,186)),("cc_g3",(38,64,92)),("cc_g4",(118,150,160)),("cc_g5",(58,128,186)),("cc_smoke",(82,92,96))): mat(n,c,.07,.3,kind="glass")
 def quad4(k,a,b,c,d,m): k.add([a,b,c,d],[(0,1,2,3)],m)
 
@@ -113,6 +113,30 @@ def old_library(col):
             if f.L>9: rbox(k,f,0,f.L,G-1.6,G+.8,0,.2,"st_grit")
     P=Polygon(R); k.flat(P,G+H0+7.4,"lead"); sloped(k,P.buffer(-1.6,join_style=2),G+H0+7.4,.7,1.5,3.0,"slate","lead"); f=next(f for f in edges(R) if f.n[0]<-.6 and f.L>10)   # glass entrance pavilion on Trinity Street
     e=Fr(f(0,0,3.2)[:2],f(f.L,0,3.2)[:2]); BY.curtain(k,e,G,G+4.2,"st_clear",1.6,2,.05,0,"cs_metal",.08); quad4(k,f(0,G+4.25,0),f(f.L,G+4.25,0),e(f.L,G+4.25,.2),e(0,G+4.25,.2),"st_clear"); k.finish(col)
+MK=["FRUIT & VEG","LLYSIAU","FISHMONGER","PYSGOD","BUTCHER","CIGYDD","CHEESE","CAWS","BAKERY","BARA","FLORIST","BLODAU","RECORDS","LLYFRAU","SWEETS","CAFFI","DELI","WATCHES","KEYS CUT","SPICES","PET FOODS","WOOL","TEAS","CAKES"]
+@functools.lru_cache(None)
+def crates():
+    """goods for the market stalls: crates of fruit and vegetables, loaves, jars, bunches of flowers, boxes"""
+    O=[]
+    for q,(m,r,sq) in enumerate((("cc_v1",.05,1),("cc_v2",.045,1),("cc_v3",.05,1),("cc_v4",.042,1.5),("cc_v5",.045,1.7),("cc_v6",.05,1.2),("cc_v7",.085,1.5))):
+        t=K("crate%d"%q); t.bx(0,0,0,.56,.5,.1,"sh_wood"); n=int(.5/(r*2*sq)); u=int(.44/(r*2))
+        for l in range(2):
+            for i in range(n-l):
+                for j in range(u-l): s=("cr",q,l,i,j); ell(t,(-.25+(i+.5+l*.5)*.5/n+.012*(R_(s)-.5),-.22+(j+.5+l*.5)*.44/u+.012*(R_(s,1)-.5),.1+r*.6+l*r*1.35),(r*sq,r,r),m,6,4,R_(s,2)*.7 if sq>1 else 0)
+        O.append(t)
+    for q in range(3):
+        t=K("jars%d"%q); t.bx(0,0,0,.56,.5,.06,"cc_white")
+        for i in range(4):
+            for j in range(3): x,y,s=-.2+i*.133,-.16+j*.16,("jar",q,i,j); lathe(t,x,y,.06,[(.05,0),(.05,.13+.04*(j==2)),(.035,.16+.04*(j==2)),(.045,.17+.04*(j==2)),(.045,.2+.04*(j==2))],8,"d_%d"%(1+int(R_("jar",q,i)*6.99)))
+        O.append(t)
+    for q in range(3):
+        t=K("flow%d"%q)
+        for i in range(2):
+            x=-.14+.28*i; lathe(t,x,0,0,[(.09,0),(.12,.24)],8,"cc_dark"); [ell(t,(x+.13*R_("fl",q,i,j)*math.cos(j*2.4),.13*R_("fl",q,i,j)*math.sin(j*2.4),.34+.12*R_("fl",q,i,j,1)),(.045,.045,.035),("cc_v3" if j%3==0 else ("cc_v4","d_1","d_5","d_7")[(q+i)%4]),6,4) for j in range(20)]
+        O.append(t)
+    for q in range(3):
+        t=K("box%d"%q); [t.bx(-.21+.105*i,0,0,.09,.38,.2+.1*R_("bx",q,i),"d_%d"%(1+int(R_("bx",q,i,1)*6.99))) for i in range(5)]; O.append(t)
+    return O
 def market(col):
     """Cardiff Market: glazed iron hall with gallery and stalls behind a brick and stone front on Trinity Street"""
     c0=(-41.4,353.5); k=K("cardiff_market",c0,36.2); G=G_(-20,360); gr="cc_mkt"; u0,u1,v0,v1=-38,33.0,-12.6,12.7; vn=7.0
@@ -125,7 +149,9 @@ def market(col):
     for (a,za),(b,zb) in zip(roof,roof[1:]):
         if a==b: BY.curtain(k,Fr((u1,a),(u0,a)) if a>0 else Fr((u0,a),(u1,a)),G+za if za<zb else G+zb,G+max(za,zb),"st_clear",1.2,1,.04,0,"cc_white",.06); continue
         n=int((u1-u0)/2.4); w=(u1-u0)/n
-        for i in range(n): x=u0+i*w; m="slate" if i%3==0 else "st_clear"; quad4(k,(x,a,G+za),(x+w,a,G+za),(x+w,b,G+zb),(x,b,G+zb),m); k.beam((x,a,G+za),(x,b,G+zb),.05,"cc_white",4); k.beam((x+w/2,a,G+za),(x+w/2,b,G+zb),.025,"cc_white",4)
+        eave=abs(a)>vn or abs(b)>vn                                                                             # slates over the galleries, boarded and painted white below; glass over the nave
+        for i in range(n): x=u0+i*w; quad4(k,(x,a,G+za),(x+w,a,G+za),(x+w,b,G+zb),(x,b,G+zb),"slate" if eave else "st_clear"); k.beam((x,a,G+za-.1*eave),(x,b,G+zb-.1*eave),.05,gr if eave else "cc_white",4); k.beam((x+w/2,a,G+za),(x+w/2,b,G+zb),.025,"cc_white",4) if not eave else quad4(k,(x,a,G+za-.12),(x+w,a,G+za-.12),(x+w,b,G+zb-.12),(x,b,G+zb-.12),"white_wood")
+        if eave: [k.beam((u0,a+(b-a)*q,G+za+(zb-za)*q-.18),(u1,a+(b-a)*q,G+za+(zb-za)*q-.18),.06,gr,4) for q in(.25,.5,.75)]
     for f,s in((Fr((u0,vn),(u0,-vn)),1),): Pn=Polygon([(0,G+H),(2*vn,G+H),(2*vn,G+H+3.9),(vn,G+H+7.4),(0,G+H+3.9)]); rel(k,f,Pn,-.02,0,"st_clear",sides=False); [rel(k,f,sbox(a-.04,G,a+.04,G+40).intersection(Pn),-.05,.05,"cc_white") for a in np.arange(.6,2*vn,1.2)]; rel(k,f,Pn.difference(Pn.buffer(-.2)),-.1,.15,gr)
     nb=8; w=(u1-u0-2)/nb
     for i in range(nb+1):
@@ -134,19 +160,31 @@ def market(col):
             lathe(k,x,s*vn,G,[(.2,0),(.2,.5),(.12,.6),(.11,4.0),(.17,4.2),(.12,4.3),(.11,H+2.0),(.2,H+2.4),(.2,H+2.7)],10,gr)
             for q in(1,-1): 
                 if u0<x+q*1.4<u1: tube(k,[(x,s*vn,G+H+.8),(x+q*.5,s*vn,G+H+1.9),(x+q*1.5,s*vn,G+H+2.55)],.05,gr,5)
-            if i<nb: k.beam((x,s*vn,G+H+2.6),(x+w,s*vn,G+H+2.6),.12,gr,6); g=Fr((x,vn-.1),(x+w,vn-.1)) if s>0 else Fr((x+w,-vn+.1),(x,-vn+.1)); rbox(k,g,0,g.L,G+4.0,G+4.35,-5.4,0,"cc_white"); [rbox(k,g,a-.02,a+.02,G+4.35,G+5.35,-.03,.03,gr,False,False) for a in np.linspace(0,g.L,20)]; rbox(k,g,0,g.L,G+5.35,G+5.45,-.06,.06,gr); shop(k,Fr(g(0,0,-2.1)[:2],g(g.L,0,-2.1)[:2]),0,g.L,G,3.9,("mk",i,s),gr,None,"old",False)
+            if i<nb: k.beam((x,s*vn,G+H+2.6),(x+w,s*vn,G+H+2.6),.12,gr,6); g=Fr((x,vn-.1),(x+w,vn-.1)) if s>0 else Fr((x+w,-vn+.1),(x,-vn+.1)); rbox(k,g,0,g.L,G+4.0,G+4.35,-5.4,0,"cc_white"); quad4(k,g(0,G+4.36,0),g(g.L,G+4.36,0),g(g.L,G+4.36,-5.4),g(0,G+4.36,-5.4),"cc_floor"); rbox(k,g,0,g.L,G+4.35,G+5.2,-.12,0,"cc_white"); rbox(k,g,0,g.L,G+5.2,G+5.3,-.2,.1,"cc_white"); rbox(k,g,0,g.L,G+4.36,G+5.0,-1.0,-.12,"cc_white",False); quad4(k,g(0,G+5.27,-.2),g(g.L,G+5.27,-.2),g(g.L,G+5.12,-1.0),g(0,G+5.12,-1.0),"st_clear"); nc=max(2,round(g.L/1.4)); [k.beam(g(g.L*q/nc,G+5.28,-.2),g(g.L*q/nc,G+5.13,-1.0),.035,"cc_white",4) for q in range(nc+1)]; rbox(k,g,0,g.L,G+5.0,G+5.14,-1.03,-.97,"cc_white"); [k.stamp(crates()[7+int(R_("dc",i,s,q)*8.99)] if R_("dc",i,s,q)<.35 else crates()[13+int(R_("dc",i,s,q,1)*2.99)],*g(g.L*(q+.5)/(nc*2),0,-.6)[:2],G+5.0,g.r,.42) for q in range(nc*2)]; tube(k,[g(0,G+5.62,.05),g(g.L,G+5.62,.05)],[.035,.035],"cc_brass",8); [lathe(k,*g(g.L*q/4,0,.05)[:2],G+5.3,[(.04,0),(.025,.05),(.025,.28),(.045,.32)],8,"cc_brass") for q in range(4)]; h=Fr(g(0,0,-3.4)[:2],g(g.L,0,-3.4)[:2]); shop(k,h,.1,h.L-.1,G+4.36,3.3,("mkg",i,s),"cc_white",MK[int(R_("mkn",i,s)*len(MK))],"old",False); BY.curtain(k,h,G+7.66,G+9.45,"st_clear",.62,1,.03,0,"cc_white",.05); shop(k,Fr(g(0,0,-2.1)[:2],g(g.L,0,-2.1)[:2]),0,g.L,G,3.9,("mk",i,s),gr,None,"old",False)
         k.beam((x,-vn,G+H+3.9),(x,0,G+H+7.3),.09,gr,6); k.beam((x,vn,G+H+3.9),(x,0,G+H+7.3),.09,gr,6); k.beam((x,-vn,G+H+4.0),(x,vn,G+H+4.0),.03,gr,4)
         if 0<i<nb: k.beam((x,0,G+H+7.2),(x,0,G+6.2),.015,"black_metal",4); ell(k,(x,0,G+6.0),(.3,.3,.18),"st_lamp",10,6)
     for i in range(14):
         x=u0+5+i*(u1-u0-9)/13.5
         if abs(x-1)<4: continue
         for j,v in enumerate((-4.4,0,4.4)):
-            sd=("stall",i,j); c="d_%d"%(1+int(R_(sd)*6.99)); k.bx(x,v,G,3.8,2.2,.95,gr); k.bx(x,v,G+.95,4.0,2.5,.06,"cc_white"); [k.bx(x+a,v+b,G,.08,.08,2.6,gr) for a in(-1.85,1.85) for b in(-1.05,1.05)]; k.bx(x,v,G+2.55,4.1,2.6,.5,gr); k.bx(x,v,G+3.05,4.1,2.6,.12,c)
+            sd=("stall",i,j); c="d_%d"%(1+int(R_(sd)*6.99)); k.bx(x,v,G,3.8,2.2,.95,gr); k.bx(x,v,G+.95,4.0,2.5,.06,"cc_white"); [k.bx(x+a,v+b,G,.08,.08,2.6,gr) for a in(-1.85,1.85) for b in(-1.05,1.05)]; k.bx(x,v,G+2.55,4.1,2.6,.5,gr); k.bx(x,v,G+3.05,4.1,2.6,.12,c); [k.bx(x,v+q,G+2.51,3.3,.07,.035,"st_lamp") for q in(-.7,.7)]
+            kd=int(R_(sd,"kind")*5); C=crates()
             for q in range(6):
-                for y in(-.85,.85): k.bx(x-1.6+q*.64,v+y,G+1.0,.5,.55,.12+.3*R_(sd,q,y),"d_%d"%(1+int(R_(sd,q,y,2)*6.99)))
-            for s in(1,-1): g=Fr((x-2,v-1.31),(x+2,v-1.31)) if s>0 else Fr((x+2,v+1.31),(x-2,v+1.31)); words(k,g,T.NAMES[int(R_(sd,s)*len(T.NAMES))],2,G+2.68,1,"sh_letter",.02,size=.26)
-    lathe(k,1,0,G,[(2.3,0),(2.3,3.4),(2.6,3.5),(2.6,3.8),(1.4,4.0),(1.4,6.2),(1.6,6.3)],8,"cc_white",pi/8,smooth=False); lathe(k,1,0,G+6.3,[(1.55,0),(1.4,.6),(.9,1.1),(.3,1.4),(.05,2.2)],16,gr,merge=True,cap=False)
-    for t in range(4): a=t*pi/2; n=np.array([math.cos(a),math.sin(a)]); e=np.array([-n[1],n[0]]); c=np.array([1,0])+n*1.32; dial(k,Fr(c-e,c+e),G+5.2,.65)
+                for y in(-.85,.85): e=R_(sd,q,y); j=int(e*6.99) if kd<2 else 7+int(e*2.99) if kd==2 else 10+int(e*2.99) if kd==3 else 13+int(e*2.99); k.stamp(C[j],x-1.6+q*.64,v+y,G+1.0,pi if y>0 else 0)
+                k.stamp(C[7+int(R_(sd,q,"m")*8.99)],x-1.6+q*.64,v,G+1.0+.18*(kd<2))
+            for s in(1,-1): g=Fr((x-2,v-1.31),(x+2,v-1.31)) if s>0 else Fr((x+2,v+1.31),(x-2,v+1.31)); words(k,g,MK[int(R_(sd,s)*len(MK))],2,G+2.68,1,"sh_letter",.02,size=.26)
+    c=(1,0); W=4.4; k.bx(*c,G,W,W,5.7,"cc_white"); k.bx(*c,G+5.7,W+.5,W+.5,.14,"cc_white"); k.bx(*c,G+5.84,W+.4,W+.4,1.05,"slate",0,.36,.36)          # the superintendent's office: white painted timber, clock and copper cupola above
+    for t in range(4):
+        a=t*pi/2; n_=np.array([math.cos(a),math.sin(a)]); e=np.array([-n_[1],n_[0]]); g=Fr(np.array(c)+n_*W/2-e*W/2,np.array(c)+n_*W/2+e*W/2)
+        for q in range(5): rbox(k,g,q*W/4-.07*(q>0),q*W/4+.07*(q<4),G,G+5.7,0,.06,"cc_white")
+        for z in(0,2.6,3.55,5.55): rbox(k,g,0,W,G+z,G+z+.15,0,.07,"cc_white")
+        for q in range(4):
+            x=q*W/4; k.beam(g(x+.07,G+2.75,.03),g(x+W/4-.07,G+3.55,.03),.05,"cc_white",4)
+            if q in(1,2) or t%2: rbox(k,g,x+.16,x+W/4-.16,G+3.85,G+5.35,.0,.02,"window"); rbox(k,g,x+W/8-.02,x+W/8+.02,G+3.85,G+5.35,.02,.05,"cc_white"); rbox(k,g,x+.16,x+W/4-.16,G+4.75,G+4.8,.02,.05,"cc_white")
+            if q!=1: rbox(k,g,x+.16,x+W/4-.16,G+1.0,G+2.45,.0,.02,"window")
+            else: rbox(k,g,x+.12,x+W/4-.12,G+.02,G+2.4,.0,.05,gr)
+    k.bx(*c,G+6.6,1.5,1.5,1.75,"cc_white"); k.bx(*c,G+8.35,1.8,1.8,.14,"cc_white"); lathe(k,*c,G+8.49,[(.86,0),(.84,.3),(.62,.75),(.3,1.02),(.12,1.12),(.1,1.45),(.03,1.8)],16,"copper_green",merge=True,cap=False)
+    for t in range(4): a=t*pi/2; n_=np.array([math.cos(a),math.sin(a)]); e=np.array([-n_[1],n_[0]]); o=np.array(c)+n_*.76; dial(k,Fr(o-e,o+e),G+7.55,.58)
     f=F0; g=Fr(f(f.L/2-vn,0,-.8)[:2],f(f.L/2+vn,0,-.8)[:2]); Pn=Polygon([(0,G+H),(2*vn,G+H),(2*vn,G+H+3.9),(vn,G+H+7.4),(0,G+H+3.9)]); rel(k,g,Pn,-.02,0,"st_clear",sides=False); [rel(k,g,sbox(a-.04,G,a+.04,G+40).intersection(Pn),-.05,.05,"cc_white") for a in np.arange(.6,2*vn,1.2)]; rel(k,g,Pn.difference(Pn.buffer(-.3)),-.2,.25,gr); [rel(k,g,sbox(0,G+H+z-.05,2*vn,G+H+z+.05).intersection(Pn),-.05,.05,gr) for z in(2.6,4.0)]; k.add([g(0,G+H+3.9,.2),g(vn,G+H+7.45,.2),g(vn,G+H+7.45,-9),g(0,G+H+3.9,-9),g(2*vn,G+H+3.9,.2),g(2*vn,G+H+3.9,-9)],[(0,1,2,3),(1,4,5,2)],"slate")
     L=f.L; w=L/3; d="st_grit"; y="st_yel"; O=[(w*.5,G+.6,3.6,5.4,"round"),(L/2,G,6.4,8.0,"round"),(w*2.5,G+.6,3.6,5.4,"round")]; wall(k,f,G-1.5,G+10.6,O,y)      # Trinity Street front
     for i,o in enumerate(O):

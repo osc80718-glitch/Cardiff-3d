@@ -43,7 +43,7 @@ def main():
     from scipy.spatial import cKDTree
     rad=np.sqrt(area/math.pi); K=cKDTree(T); nn,ix=K.query(T,k=7); big=(top[ix]*.74>top[:,None])&(nn<rad[ix]*1.05+rad[:,None]*.55)&(rad[:,None]<3.3)&(rad[ix]>rad[:,None]*1.15); own=np.where(big.any(1),ix[np.arange(len(T)),np.argmax(big,1)],-1); g=own>=0; np.add.at(area,own[g],area[g]*.8); T,top,area=T[~g],top[~g],area[~g]; print("merged",int(g.sum()))
     low=(M>=.9)&(M<3.0)&(rough>.16)&(C>=1)&~wet&~tree; low=nd.binary_opening(low,iterations=1); L=tallest_first(nd.gaussian_filter(np.where(low,M,0),.8),low,.5,1.8,2.6,.8,1.0)
-    bad=impostors(H,C,T,top,np.sqrt(area/math.pi)); print("not trees after all",int(bad.sum())); T,top,area=T[~bad],top[~bad],area[~bad]
+    rad=np.sqrt(area/math.pi); sat=nd.maximum_filter(C,size=5)[T[:,0],T[:,1]]; slim=top/np.maximum(rad,.3); bad=impostors(H,C,T,top,rad)|((top>9)&(slim>6.5)&(sat<.34*top))|((top>16)&(slim>5)&(sat<3))|((top>22)&(sat<.15*top)); print("not trees after all",int(bad.sum())); T,top,area=T[~bad],top[~bad],area[~bad]
     xy=lambda q:np.column_stack([q[:,1]+x0+.5,q[:,0]+y0+.5]).astype("f4"); np.savez_compressed(DATA+"/trees.npz",tree=np.column_stack([xy(T),top,np.sqrt(area/math.pi)]).astype("f4"),shrub=np.column_stack([xy(L),M[L[:,0],L[:,1]]]).astype("f4")); np.save(DATA+"/_treemask.npy",np.packbits(tree,axis=1))
     print("trees",len(T),"height pct",np.percentile(top,[5,25,50,75,95]).round(1),"crown r",np.percentile(np.sqrt(area/math.pi),[5,25,50,75,95]).round(1),"shrubs",len(L))
 if __name__=="__main__": main()

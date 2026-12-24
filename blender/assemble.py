@@ -9,11 +9,11 @@ from mathutils import Vector
 from preview import camera, load
 
 BLEND = f"{ROOT}/cardiff.blend"
-CITY = ["ground", "roads", "buildings", "trees"]
+CITY = ["ground", "roads", "buildings", "trees", "horizon"]
 # name: (lon, lat, height above ground aimed at, camera bearing from target, elevation, distance, lens)
 # Landmarks and ranges follow index.html; positions are corrected to the surveyed footprints.
 VIEWS = {
- "overview":   (-3.1745, 51.4715, 0, 165, 24, 3900, 32),
+ "overview":   (-3.1720, 51.4690, 0, 168, 11, 3500, 30),
  "castle":     (-3.1816, 51.4821, 10, 205, 26, 330, 35),
  "stadium":    (-3.1826, 51.4782, 15, 235, 27, 480, 35),
  "cityhall":   (-3.1787, 51.4853, 15, 200, 20, 260, 35),
@@ -82,9 +82,10 @@ def build(only=None):
     cams = new_collection("cameras")
     for n, (lo, la, h, az, el, dist, lens) in VIEWS.items():
         x, y = map(float, ll2xy(lo, la)); c = camera((x, y, ground_z(x, y) + h), az, el, dist, lens, "cam_" + n)
-        s.collection.objects.unlink(c); cams.objects.link(c)
+        c.data.clip_end = 60000; s.collection.objects.unlink(c); cams.objects.link(c)
     s.camera = bpy.data.objects["cam_overview"]
-    tx = bpy.data.texts.new("README"); tx.write("Cardiff in Blender. Built by blender/assemble.py.\nMap data (c) OpenStreetMap contributors (ODbL) via Overture Maps Foundation. Elevation: Mapzen/AWS Terrain Tiles.\n1 unit = 1 m, +Y north, origin lon -3.1780 lat 51.4770.\n")
+    if "horizon" in bpy.data.collections: load(f"{ROOT}/city/horizon.py").haze(s)
+    tx = bpy.data.texts.new("README"); tx.write("Cardiff in Blender. Built by blender/assemble.py.\nMap data (c) OpenStreetMap contributors (ODbL) via Overture Maps Foundation. Elevation: Mapzen/AWS Terrain Tiles; ground, heights and trees: Welsh Government LiDAR 2020-23 (Open Government Licence v3).\nTree check: High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0, imagery (c) 2016 Maxar).\nSurroundings and grass: contains modified Copernicus Sentinel data 2023.\n1 unit = 1 m, +Y north, origin lon -3.1780 lat 51.4770.\n")
     bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=True)
     print(f"SAVED {BLEND} {os.path.getsize(BLEND)/1e6:.0f} MB; failed: {bad or 'none'}")
     return bad

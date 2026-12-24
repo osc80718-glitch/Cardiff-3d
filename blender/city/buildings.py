@@ -241,7 +241,7 @@ def load(crop):
     if measured.have():
         lo_, md, hi_, cnt = measured.stats(D.poly); g = np.full(D.n,1e9); np.minimum.at(g,D.eb,ground_z(D.p[:,0],D.p[:,1])); hz = md-g; tall = np.array([0 if v is None else max([v["h"]]+[m[4] for m in v.get("masses",())]) for v in D.spec])
         D.meas = (cnt>3)&(hz>1.9)&~((tall>0)&(hi_-g<.6*tall)); D.zmid = md; D.step = hi_-lo_; D.hk = np.where(D.meas,hz,D.hk)
-        D.gone = (cnt>3)&(hi_-g<1.1)&(D.cls=="")&(D.name=="")&np.isnan(D.F)&(D.A>12)&(D.spec==None)                 # mapped shapes where nothing stands
+        D.gone = (cnt>3)&((hi_-g<1.1)|((md-g<1.0)&(hi_-g<2.4)))&(D.cls=="")&(D.name=="")&np.isnan(D.F)&(D.A>12)&(D.spec==None)                 # mapped shapes where nothing stands
         k = ~D.gone; new = np.cumsum(k)-1; e = k[D.eb]
         for a,v in list(vars(D).items()):
             if isinstance(v,np.ndarray) and len(v)==D.n and a not in("p","q","eb","eL"): setattr(D,a,v[k])
