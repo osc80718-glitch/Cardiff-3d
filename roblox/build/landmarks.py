@@ -4,7 +4,7 @@ import time, bpy, pyfqmr
 from collections import defaultdict
 T0 = time.time(); bpy.ops.wm.open_mainfile(filepath=sys.argv[1]); print("open", round(time.time()-T0, 1), flush=True)
 # object name start: (smallest part kept in metres, allowed error in metres)
-KEEP = {"castle_walls": (1.3, .2), "castle_west": (1.1, .16), "castle_apart": (1.1, .14), "castle_clock": (.8, .09), "castle_south": (.9, .1), "castle_keep": (1., .1), "castle_motte": (1, .12), "castle_lodging": (1., .1), "castle_animal": (.5, .07), "castle_moat": (1, .12), "castle_green": (1, .08), "castle_ward": (1, .08), "castle_paving": (1, .05),
+KEEP = {"castle_walls": (1.3, .2), "castle_west": (1.1, .16), "castle_apart": (1.1, .14), "castle_clock": (.5, .09), "castle_south": (.3, .1), "castle_keep": (1., .1), "castle_motte": (1, .12), "castle_lodging": (1., .1), "castle_animal": (.5, .07), "castle_moat": (1, .12), "castle_green": (1, .08), "castle_ward": (1, .08), "castle_paving": (1, .05),
  "war_memorial": (1., .12), "city_hall_clock": (.9, .09), "city_hall_dome": (.8, .09), "museum_dome": (.8, .09), "university_main_roof": (1.5, .15), "museum_steps": (1, .06), "civic_statues": (.6, .08),
  "st_johns": (.8, .09), "stadium_bowl": (3., .3), "stadium_shell": (1.2, .12), "stadium_frames": (1., .08), "stadium_trusses": (1.5, .12), "stadium_river": (1.2, .12), "stadium_masts": (1.2, .10), "stadium_roof_panels": (1.5, .1), "stadium_roof_fixed": (1.5, .12), "armspark_stands": (1.2, .1), "stadium_gates": (1, .08), "stadium_cables": (1, .06), "stadium_apron": (1, .06), "armspark": (1, .06), "stadium_pitch": (1, .05),
  "station_canopy": (3., .25), "station_buildings": (1.3, .12), "station_booking": (.9, .09), "central_square_bbc": (1.2, .1), "station_trains": (1., .1), "station_water": (1., .15), "station_platforms": (1.2, .1), "station_formation": (1, .08), "station_wings": (1., .08), "station_south": (1., .08), "station_overhead": (4., .12), "betty": (.4, .03), "central_square_furniture": (1., .1)}      # the other civic buildings and offices are shells with photographed fronts
@@ -28,19 +28,9 @@ def lighten(P, least, err):
         old = (u/500.)[sel]; q = old if len(sel) < 12 else shrink(u/500., sel, err, border)
         if area(q) < .88*area(old): q = shrink(u/500., sel, err, True)
         q = q if area(q) > .88*area(old) else old
-        if len(q) > 60: z = flat(q, 4 if err < .1 else 8); q = z if len(z) < len(q) and .9*area(q) < area(z) < 1.08*area(q) else q
         out.append(q)
     return np.concatenate(out)+c
 def area(P): return float(np.linalg.norm(np.cross(P[:,1]-P[:,0], P[:,2]-P[:,0]), axis=1).sum()) if len(P) else 0.
-import bmesh
-def flat(P, angle):
-    """merge neighbouring triangles that lie in one plane, and straight outlines, then cut into as few triangles as possible"""
-    u, inv = np.unique(np.round(P.reshape(-1, 3)*500).astype(int), axis=0, return_inverse=True); b = bmesh.new(); vs = [b.verts.new(p) for p in u/500.]
-    for f in inv.reshape(-1, 3):
-        if len(set(f.tolist())) == 3:
-            try: b.faces.new([vs[i] for i in f])
-            except ValueError: pass                                            # the same triangle twice
-    bmesh.ops.dissolve_limit(b, angle_limit=math.radians(angle), use_dissolve_boundaries=True, verts=b.verts[:], edges=b.edges[:]); bmesh.ops.triangulate(b, faces=b.faces[:]); q = np.array([[v.co[:] for v in f.verts] for f in b.faces]).reshape(-1, 3, 3); b.free(); return q
 def shrink(V, F, err, border):
     k, F = np.unique(F, return_inverse=True); s = pyfqmr.Simplify(); s.setMesh(V[k], F.reshape(-1, 3)); s.simplify_mesh_lossless(epsilon=err*err, max_iterations=400, preserve_border=border, verbose=0) if hasattr(s, "simplify_mesh_lossless") else s.simplify_mesh(target_count=4, lossless=True, threshold_lossless=err*err, max_iterations=60, preserve_border=border, verbose=False); v, f, _ = s.getMesh(); return np.asarray(v)[np.asarray(f)]
 R = {}; COL = {}; lost = []; tot = defaultdict(lambda: [0, 0])
