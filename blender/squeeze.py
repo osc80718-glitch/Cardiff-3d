@@ -2,8 +2,8 @@
 Blender's own fast compression leaves it above common upload limits. The result is an ordinary compressed .blend (zstd frames with a seek table, as Blender writes them)."""
 import sys, struct, time, zstandard as z
 from multiprocessing import Pool
-STEP = 1<<25
-def pack(b): return z.ZstdCompressor(level=19,compression_params=None).compress(b), len(b)
+STEP = 1<<27
+def pack(b): return z.ZstdCompressor(level=22).compress(b), len(b)
 def blocks(path):
     with open(path,"rb") as f:
         r = z.ZstdDecompressor().stream_reader(f,read_across_frames=True); buf = bytearray()
@@ -13,7 +13,7 @@ def blocks(path):
             while len(buf)>=STEP or (buf and not b): yield bytes(buf[:STEP]); del buf[:STEP]
             if not b: return
 if __name__ == "__main__":
-    a, o = sys.argv[1:3]; n = int(sys.argv[3]) if len(sys.argv)>3 else 2; T = []; t = time.time()
+    a, o = sys.argv[1:3]; n = int(sys.argv[3]) if len(sys.argv)>3 else 1; T = []; t = time.time()
     with Pool(n) as p, open(o,"wb") as f:
         for c,d in p.imap(pack,blocks(a)): f.write(c); T.append((len(c),d))
         body = b"".join(struct.pack("<II",*q) for q in T)+struct.pack("<IBI",len(T),0,0x8F92EAB1); f.write(struct.pack("<II",0x184D2A5E,len(body))+body)
