@@ -20,7 +20,8 @@ def tallest_first(G,ok,k,lo,hi,hmin,c0=.9):
     return np.array(out).reshape(-1,2)
 def main():
     A,N,x0,y0=_s(); H=np.nan_to_num(np.array(N)); h,w=H.shape; C=canopy(x0,y0,w,h); bl=raster([geom_xy(b["geometry"]) for b in table("building")],x0,y0,h,w,False); wet=raster([g for r in table("water") for g in [geom_xy(r["geometry"])] if "Polygon" in g.geom_type and g.area>300],x0,y0,h,w)
-    M=nd.median_filter(H,3); off=nd.binary_dilation(bl,iterations=1); M[off]=0; Hx=H.copy(); Hx[off]=0
+    M=nd.median_filter(H,3); off=nd.binary_dilation(bl,iterations=1); M[off]=0; M[nd.binary_dilation(np.nan_to_num(np.array(A),nan=9)<3.4,iterations=5)]=0          # nothing grows below high tide: those are piers and lock walls
+    Hx=H.copy(); Hx[off]=0
     d2=np.abs(H[:, :-2]-2*H[:,1:-1]+H[:,2:]); a=np.zeros_like(H); a[:,1:-1]=d2; d2=np.abs(H[:-2]-2*H[1:-1]+H[2:]); a[1:-1]=(a[1:-1]+d2)/2; rough=nd.uniform_filter(np.minimum(a,4),5)          # roofs are smooth planes, trees are not
     tree=((rough>.55)|((rough>.3)&(C>=3)))&(M>=2.2)&~(wet&(C<2)); tree=nd.binary_opening(tree,iterations=1); tree=nd.binary_dilation(tree,iterations=1)&(M>=1.8)
     G=nd.gaussian_filter(np.where(tree,np.maximum(M,0),0),1.5); ok=tree&(G>=2.0); T=tallest_first(G,ok,.42,2.6,8.6,2.8,.8); n=len(T); mk=np.zeros(H.shape,np.int32); mk[T[:,0],T[:,1]]=np.arange(1,n+1); dist,(I,J)=nd.distance_transform_edt(mk==0,return_indices=True); lab=np.where(tree&(dist<9.5),mk[I,J],0); area=np.bincount(lab.ravel(),minlength=n+1)[1:]

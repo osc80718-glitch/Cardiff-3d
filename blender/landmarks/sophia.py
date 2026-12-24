@@ -11,7 +11,7 @@ ID=dict(ncc='7241fb52-cdf4-47de-a843-a6c27db97eb8',members='ce42b703-dde1-41f3-9
  sa='8cd7096a-d9c2-4f70-b40c-87af70c7ff83',score='d2eb199c-c568-4774-9033-cc1b8dde0573',grand='785745d3-748a-46a8-9b24-321df290e620',croeso='47bd8005-4deb-45f7-917b-ac5b2bc982d6',
  castell='5710eae3-0749-4aa0-9a4e-8a7b0496010a',terrace='7a07cab4-bbd9-4090-8ab6-d0187e268a01')
 FIELD='6a9fb662'
-FZ=9.65                                                    # outfield level: just over the surveyed 8.7 to 9.6 m
+FZ=8.25                                                    # outfield level: the laser survey has the grass at 7.7 to 8.6 m
 CX=np.array([-930.0,1147.0]); AX=np.array([51.1,56.9])/np.hypot(51.1,56.9); BX=np.array([AX[1],-AX[0]])   # wicket axis: Cathedral Road End (SW) to River Taff End (NE)
 def F(a,b): return CX+a*AX+b*BX
 
@@ -383,3 +383,4 @@ def build_paths(col):
 
 def build(col):
     mats(); build_field(col); build_open_stands(col); build_terrace(col); build_grandstand(col); build_scoreboard(col); build_pavilion(col); build_indoor(col); build_lights(col); build_paths(col)
+    import fit; fit.refit(col,[dict(id="7241fb",pts=[(0,0),(7.8,9.9),(9.1,11.4)]),dict(id="7a07ca",pts=[(0,0),(4,4),(12.3,17.1),(12.7,17.4)]),dict(id="ce42b7",pts=[(0,0),(3,3),(6.2,8.6),(6.9,10.2)]),dict(id="266339",pts=[(0,0),(12.1,13.1),(13.5,14.0)])])      # heights from the laser survey

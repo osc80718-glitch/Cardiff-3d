@@ -5,7 +5,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cathays as CP
 from cathays import *
 import bay as BY
-D=np.array((.851,-.525)); N_=np.array((.525,.851)); GZ=7.2                      # along the locks towards the sea; across them (= along the road)
+D=np.array((.851,-.525)); N_=np.array((.525,.851)); GZ=8.95                      # along the locks towards the sea; across them (= along the road)
 LOCKS=[((801.9,-3431.2),(828.4,-3447.6)),((817.0,-3406.9),(843.3,-3423.4)),((829.0,-3377.6),(864.2,-3399.6))]
 SLUICES=[(827.1,-3317.5),(834.4,-3305.9),(841.6,-3294.7),(848.9,-3283.2),(855.8,-3271.8)]
 def rail(k,a,z,h=1.1,step=2.0,m="bay_steel"):
@@ -54,7 +54,7 @@ def sluices(col):
     k.finish(col)
 def control(col):
     """control building, from photographs: a grey metal box with a ribbon of windows, cantilevered on raking legs from a low block"""
-    k=K("barrage_control",(0,0),0,GZ); d=np.array((.976,-.216)); n=np.array((.216,.976)); a=math.atan2(d[1],d[0]); o=np.array((856.,-3376.2)); P=lambda x,y:tuple(o+d*x+n*y)
+    k=K("barrage_control",(0,0),0,GZ); d=np.array((-.976,.216)); n=np.array((-.216,-.976)); a=math.atan2(d[1],d[0]); o=np.array((863.5,-3376.1)); P=lambda x,y:tuple(o+d*x+n*y)
     lo=BY.foot("273c6990",.8).intersection(Polygon([P(-30,-20),P(2,-20),P(2,20),P(-30,20)])); lo=max(polys(lo),key=lambda q:q.area); k.prism(lo,-1,4.3,"ctl_clad",top="roof_metal"); k.prism(lo.buffer(.15,join_style=2),4.3,4.6,"concrete_dark",top="roof_metal"); k.prism(Polygon([P(1,-3.6),P(8,-3.6),P(8,3.6),P(1,3.6)]),-1,5.6,"ctl_clad"); [rbox(k,Fr(P(x,-3.61),P(x+1.6,-3.61)),0,1.6,.1,2.4,0,.05,"door_bronze") for x in(3.2,)]
     w=5.0; S=[(-5,5.6),(16.5,5.6),(24.5,7.0),(24.5,10.9),(-5,10.0)]                       # side profile of the box
     for s in(-1,1): q=[P(x,s*w) for x,_ in S]; k.add([(*p,z) for p,(_,z) in zip(q,S)],[tuple(range(5)) if s<0 else tuple(range(5))[::-1]],"ctl_clad")
@@ -63,11 +63,20 @@ def control(col):
     for x in(10.5,19.5):
         for s in(-1,1): k.beam((*P(x,s*3.2),0),(*P(x+2.4,s*3.6),6.1),.17,"dark_frame",8); k.beam((*P(x+4.2,s*3.2),0),(*P(x+2.4,s*3.6),6.1),.17,"dark_frame",8)
     k.frustum(*P(2,0),10.2,16,.09,.05,"bay_steel",8); k.bx(*P(5,1),10.2,2.4,1.6,.9,"roof_metal",a)
-    for i,h in(("39f13633",3.2),("d7d0ce04",2.2),("9a02ed54",2.6)):
+    for i,h in(("39f13633",3.4),("9a02ed54",2.6)):
         try: q=BY.foot(i,.2)
         except StopIteration: continue
         k.prism(q,-1,h,"concrete",top="roof_metal"); k.prism(q.buffer(.2,join_style=2),h,h+.2,"concrete_dark")
     k.finish(col)
+def gantry(col):
+    """tall mint-green lifting frame beside the sluices: outline from the map, 20 m level and two open wells from the laser survey"""
+    from shapely import affinity
+    P=BY.foot("d7d0ce04",0); c=np.asarray(P.minimum_rotated_rectangle.exterior.coords)[:4]; e=[c[1]-c[0],c[2]-c[1]]; i=int(np.hypot(*e[1])>np.hypot(*e[0])); L,W=np.hypot(*e[i]),np.hypot(*e[1-i]); u=e[i]/L; v=np.array((-u[1],u[0])); o=c.mean(0); a=math.atan2(u[1],u[0]); k=K("barrage_gantry",(0,0),0,0); T=20.4; m="gate_mint"
+    for s in(-1,1):
+        q=o+v*s*(W/2-.6); k.bx(q[0],q[1],T-1.5,L,1.2,1.5,m,a); q=o+u*s*(L/2-.6); k.bx(q[0],q[1],T-1.4,1.2,W,1.4,m,a); k.beam((*(o-u*L*.46+v*s*(W/2-.6)),GZ+7.5),(*(o+u*L*.46+v*s*(W/2-.6)),GZ+7.5),.16,m,8); rail(k,[o-u*L/2+v*s*(W/2-.1),o+u*L/2+v*s*(W/2-.1)],T)
+        for x in(-.47,-.16,.16,.47): q=o+u*x*L+v*s*(W/2-.6); k.bx(q[0],q[1],GZ-1,.7,.7,T-GZ-.4,m,a)
+        for x0,x1 in((-.47,-.16),(.16,.47)): k.beam((*(o+u*x0*L+v*s*(W/2-.6)),GZ+.4),(*(o+u*x1*L+v*s*(W/2-.6)),GZ+7.4),.13,m,8)
+    k.bx(o[0],o[1],T-.5,L*.4,W-1.4,.5,"gate_steel",a); k.bx(o[0],o[1],T,3.4,2.6,1.7,"housing",a); k.finish(col)
 def railings(col):
     k=K("barrage_railings",(0,0),0,0); Z=sbox(735,-3490,900,-3255)
     for r in table("infrastructure"):
@@ -77,4 +86,6 @@ def railings(col):
     k.finish(col)
 def build(col):
     CP._mats(); BY.bay_mats(); mat("gate_steel",(92,106,118),.5,.35,kind="plain"); mat("gate_mint",(150,202,190),.5,.1,kind="plain"); mat("housing",(186,190,190),.55,.1,kind="plain"); mat("ctl_clad",(168,174,178),.42,.45,kind="ribs"); mat("sig_red",(168,40,34),.4,0,kind="plain")
-    for f in(gates,bridges,sluices,control,railings): f(col)
+    for f in(gates,bridges,sluices,control,gantry,railings): f(col)
+    import fit; fit.refit(col,[dict(only=("barrage_control",),poly=Point(856,-3374).buffer(30),pts=[(0,0),(4.6,3.9),(10.9,9.2),(16,14.2)],g=GZ)])      # heights from the laser survey
+

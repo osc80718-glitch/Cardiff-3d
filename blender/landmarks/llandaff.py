@@ -629,3 +629,4 @@ def graves(col):
 
 def build(col):
     _mats(); nave(col); aisles(col); lady_chapel(col); jasper_tower(col); prichard_tower(col); chapter_house(col); david_chapel(col); close(col); graves(col)
+    import fit; fit.refit(col,[dict(only=("llandaff_chapter_house",),pts=[(0,0),(7.6,7.1),(11.2,10.0),(20.6,16.6)],g=19.45)])      # heights from the laser survey
