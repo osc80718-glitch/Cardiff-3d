@@ -4,7 +4,7 @@
 Most detail in the famous landmarks and city centre, simpler outer suburbs. Commit and push to `blender-cardiff` after every module. Leave `main` and `index.html` alone.
 Client's main requirement: realistic, like real life; everything compared with real pictures, all trees in the right place. Rules and tools: BRIEF.md.
 
-**Fresh machine setup:** Python 3.13 venv, `pip install bpy==5.3.1 pyarrow shapely mapbox_earcut scipy pillow tifffile imagecodecs rasterio pyproj`, then in this order:
+**Fresh machine setup:** Python 3.13 venv, `pip install bpy==5.3.1 pyarrow shapely mapbox_earcut scipy pillow tifffile imagecodecs rasterio pyproj zstandard`, then in this order:
 `fetch_data.py`, `fetch_terrain.py`, `fetch_trees.py`, `fetch_lidar.py`, `build_survey.py`, `build_ground.py`, `build_trees.py`, `fetch_far.py` (data/ is not committed), then `assemble.py` for cardiff.blend. BRIEF.md names the old venv path; use the new one.
 `fetch_lidar.py` needs `datamap.gov.wales` and `dmwproductionblob.blob.core.windows.net` allowed in the environment's network settings.
 
@@ -34,7 +34,9 @@ Client's main requirement: realistic, like real life; everything compared with r
 | landmarks/centre | DONE: St John's, Old Library, Market (with its hall), St David's Hall, St David's Centre and flats, John Lewis, Central Library, Alliance, New Theatre, Tabernacle, St David's Cathedral, Capital Tower, Queens Arcade, snack bar, statues, lamps, benches |
 | landmarks/roath | DONE: the valley below the dam, Scott Memorial lighthouse on its rocks, promenade with mapped planters and benches, weir and cascade, café, kiosks, viewing deck and laid-up boats, boathouse, rowing boats and pedalos, conservatory, 70 rose and flower beds, three brook bridges and the rocky weir, playground, fences, visitors, swans, geese, ducks and gulls |
 | city/horizon, tanks | DONE; tanks: the round fuel tanks and silos on the docks, which are left out of buildings |
-| assemble.py | DONE: builds everything in about 7 minutes (5 GB of memory); a picture needs about 10 GB, so run nothing else beside it |
+| city/roofs | DONE: planes(), the roofs of bigger pitched buildings read from the laser survey (used by buildings.py) |
+| assemble.py | DONE: builds everything in about 7 minutes (5 GB of memory); a picture needs about 10.5 GB, so run nothing big beside it. 23 cameras, six of them at street level; `step_aside()` keeps people out of their way |
+| squeeze.py | packs cardiff.blend (655 MB) tight enough to send, nothing removed; the .blend is not in git (GitHub refuses files over 100 MB) |
 
 **Clashes found and fixed when joining:** shops on the museum's front steps (mapped as a building), the city's grass showing through the cricket field, school fields drawn as paving, dock masts drawn as trees, the museum standing 4.5 m too deep with its steps buried (its base came from the sunken yard behind; now fixed at 13.3 m), tall blocks with nearly flat roofs drawn as windowless sheds (Clayton Hotel). The fuel tanks on the docks were drawn as round flats (now city/tanks.py), and big unnamed buildings on works, dock and retail land as flats or offices (now sheds and retail units). About 1,300 bigger pitched buildings (villas, schools, vicarages) were drawn as flat-roofed boxes because their outlines were too involved for the ridge-and-gable fit: city/roofs.py now reads the roof planes out of the laser survey for some 1,170 of them (9 cm mean error), the small remainder get a plain pitched roof at the surveyed height. Market hall interior rebuilt from a photo.
 **Possible next steps, only when the client says so:** law courts, university and Temple of Peace closer to photos; Central Square fronts; the 143 made-up shopfronts; house styles by area; any street the client sends photos of.
