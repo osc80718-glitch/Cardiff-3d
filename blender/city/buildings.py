@@ -12,7 +12,7 @@ from scipy.sparse.csgraph import connected_components
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import DATA, KX, KY, LON0, LAT0, ground_z, polys, earcut, reserved, mat
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import measured
+import measured, tanks
 
 TILE = 500.0
 CENTRE = (-50.0, 400.0); BAY = (1000.0, -1500.0)
@@ -185,7 +185,7 @@ def load(crop):
     ml = np.concatenate([src|(nsrc>1), np.zeros(len(pid),bool)]); ms = np.concatenate([src, np.zeros(len(pid),bool)])
     keep = np.ones(len(g),bool); ids = ids+pid; names = nm+pn; shape = [s or "" for s in col(T,"roof_shape")]+[s or "" for s in col(P,"roof_shape")]
     keep &= ~np.array(col(T,"is_underground")+col(P,"is_underground"),bool)
-    rid, rpoly = reserved(); keep &= np.array([i not in rid for i in ids])
+    rid, rpoly = reserved(); rid = set(rid)|set(tanks.find()); keep &= np.array([i not in rid for i in ids])      # round tanks: city/tanks.py
     # parts replace their parent when they cover most of it
     kids = {}
     for k,p in enumerate(par): kids.setdefault(p,[]).append(nb+k)
@@ -236,6 +236,12 @@ def load(crop):
         for i in np.where(np.char.startswith(D.id.astype(str),q))[0]:
             if q in("11ba","6bdf") and D.dc[i]>900: continue
             D.spec[i] = v; D.hk[i] = v["h"]
+    # bigger buildings the map says nothing about take their use from the land they stand on: works, docks and depots are sheds, not flats
+    import common; low = np.char.lower(D.name.astype(str)); D.cls[(D.cls=="")&(np.char.startswith(low,"shed ")|(np.char.find(low,"warehouse")>=0))] = "industrial"
+    for use,kinds,least,out in(("industrial",("industrial","works","port","depot"),300,700),("retail",("retail",),500,1200)):
+        IL = [common.geom_xy(r["geometry"]) for r in common.table("land_use") if r["class"] in kinds]
+        q = np.zeros(D.n,bool); q[np.unique(shapely.STRtree(shapely.points(D.x,D.y)).query(np.array(IL,dtype=object),predicate="contains")[1])] = True
+        q &= (D.cls=="")&(D.name=="")&(D.spec==None)&(D.A>least)&(D.dc>out); D.cls[q] = use; print(use,"by land use",int(q.sum()))
     # the laser survey overrules all of that wherever something is standing; hz = height of the middle of the roof above the lowest corner
     D.meas = np.zeros(D.n,bool); D.zmid = np.full(D.n,np.nan); D.step = np.zeros(D.n)
     if measured.have():

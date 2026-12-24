@@ -9,7 +9,7 @@ from mathutils import Vector
 from preview import camera, load
 
 BLEND = f"{ROOT}/cardiff.blend"
-CITY = ["ground", "roads", "buildings", "trees", "horizon"]
+CITY = ["ground", "roads", "buildings", "tanks", "trees", "horizon"]
 # name: (lon, lat, height above ground aimed at, camera bearing from target, elevation, distance, lens)
 # Landmarks and ranges follow index.html; positions are corrected to the surveyed footprints.
 VIEWS = {
