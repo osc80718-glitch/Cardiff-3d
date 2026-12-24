@@ -74,6 +74,20 @@ def lighting(scene):
     d = Vector((math.sin(math.radians(215)) * .8, math.cos(math.radians(215)) * .8, .72))   # afternoon sun, south-west
     o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
 
+def step_aside(s, r=9.0):
+    """nobody stands right in front of a street camera"""
+    import numpy as np; bpy.context.view_layer.update()
+    C = np.array([o.matrix_world.translation[:] for o in s.collection.all_objects if o.type == "CAMERA"]); K = ("man", "man_coat", "woman", "woman_coat", "student", "standing", "child"); n = 0
+    try: K = tuple(sys.modules["trees"].PEOPLE)
+    except (KeyError, AttributeError): pass
+    for o in s.collection.all_objects:
+        if o.type != "MESH" or not o.modifiers or not o.name.split(".")[0].endswith(tuple("_" + k for k in K)): continue
+        me = o.data; v = np.empty(len(me.vertices) * 3, "f4"); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
+        near = (np.linalg.norm(v[:, None, :] - C[None], axis=2) < r).any(1)
+        if near.any():
+            import bmesh; b = bmesh.new(); b.from_mesh(me); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.verts[i] for i in np.flatnonzero(near)], context="VERTS"); b.to_mesh(me); b.free(); n += int(near.sum())
+    print("moved out of the cameras' way:", n)
+
 def build(only=None):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.name = "Cardiff"; look(s); lighting(s)
     mods = [f"{ROOT}/city/{c}.py" for c in CITY] + sorted(f for f in glob.glob(f"{ROOT}/landmarks/*.py") if not os.path.basename(f).startswith("_"))
@@ -90,6 +104,7 @@ def build(only=None):
     for n, (lo, la, h, az, el, dist, lens) in VIEWS.items():
         x, y = map(float, ll2xy(lo, la)); c = camera((x, y, ground_z(x, y) + h), az, el, dist, lens, "cam_" + n)
         c.data.clip_end = 60000; s.collection.objects.unlink(c); cams.objects.link(c)
+    step_aside(s)
     s.camera = bpy.data.objects["cam_overview"]
     if "horizon" in bpy.data.collections: load(f"{ROOT}/city/horizon.py").haze(s)
     tx = bpy.data.texts.new("README"); tx.write("Cardiff in Blender. Built by blender/assemble.py.\nMap data (c) OpenStreetMap contributors (ODbL) via Overture Maps Foundation. Elevation: Mapzen/AWS Terrain Tiles; ground, heights and trees: Welsh Government LiDAR 2020-23 (Open Government Licence v3).\nTree check: High Resolution Canopy Height Maps by WRI and Meta (CC BY 4.0, imagery (c) 2016 Maxar).\nSurroundings and grass: contains modified Copernicus Sentinel data 2023.\n1 unit = 1 m, +Y north, origin lon -3.1780 lat 51.4770.\n")

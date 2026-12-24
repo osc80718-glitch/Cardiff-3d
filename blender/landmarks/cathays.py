@@ -857,6 +857,6 @@ def fitted(col):
         dict(only=("city_hall_clock_tower",),pts=[(0,0),(17.7,14.3),(31,29.6),(59.3,58.3)],**g),dict(only=("museum_walls","museum_roofs"),pts=[(-9,-9),(0,0),(3.1,3.1),(15.3,14.7),(17.8,17.3)],g=12.9),dict(only=("museum_dome",),pts=[(12,11.6),(15.3,14.8),(30.3,31.0)],g=12.9),
         dict(only=("lawcourts_roof",),pts=[(14,14.5),(18,17.4),(23.9,20.5)],g=12.7),dict(only=("lawcourts",),pts=[(0,0),(14,12.9),(18.4,15.2),(33.8,29.4)],g=12.7),
         dict(only=("university_main",),pts=[(0,0),(14,11.6),(19,14.0),(31,26.2)],**u),dict(only=("temple_of_peace",),pts=[(0,0),(10.4,13.0),(14.7,15.7)],id="70d3ce",all=1),dict(only=("university_registry",),pts=[(0,0),(12.3,8.7),(13.9,10.6),(21,18.1)],id="aa2c7a",all=1)])
-    if any(o.name.startswith("museum_roofs") for o in col.all_objects): fit.upper(col,fit.foot("61c79c").difference(Point(50.5,967).buffer(17)),16.4,ST,start=14.0,name="museum_attics",least=80)
+    if any(o.name.startswith("museum_roofs") for o in col.all_objects): fit.upper(col,fit.foot("61c79c").buffer(-1.1,join_style=2).difference(Point(50.5,967).buffer(17)),16.4,ST,start=14.0,name="museum_attics",least=80)
     if any(o.name.startswith("lawcourts") for o in col.all_objects): fit.restep(col,"500051",12.9,ST,"lead",only=("lawcourts",),edge=9.5,keep=Polygon([(-109,868),(-135,900),(-146,891),(-120,859)]).buffer(1))
     if any(o.name.startswith("university_main") for o in col.all_objects): fit.upper(col,"836abc",15.6,ST,"slate",start=9.0,least=60)
