@@ -63,8 +63,8 @@ def mats():
     for n,c,r,kd in(("rp_white",(236,234,226),.72,"plain"),("rp_blue",(14,120,196),.45,"plain"),("rp_iron",(22,24,27),.5,"plain"),("rp_gold",(206,164,72),.35,"plain"),("rp_bronze",(120,112,96),.6,"plain"),("rp_rubble",(112,104,92),.92,"rubble"),("rp_cope",(150,142,128),.88,"slabs"),
         ("rp_brick",(146,74,52),.85,"brick"),("rp_tile",(128,100,78),.88,"slate"),("rp_red",(112,24,32),.5,"plain"),("rp_green",(26,58,46),.5,"plain"),("rp_tar",(118,114,109),.93,"asphalt"),("rp_pave",(172,146,128),.88,"brick"),("rp_foam",(226,232,234),.6,"plain"),("rp_deck",(122,104,84),.85,"boards"),("rp_mesh",(70,74,76),.6,"plain"),
         ("rp_boat1",(126,56,30),.35,"plain"),("rp_boat2",(170,98,40),.35,"plain"),("rp_boat3",(196,34,30),.35,"plain"),("rp_pale",(214,206,190),.7,"plain"),("rp_oar",(216,180,122),.6,"plain"),("rp_ped1",(206,40,30),.35,"plain"),("rp_ped2",(30,142,96),.35,"plain"),("rp_ped3",(232,176,40),.35,"plain"),("rp_ped4",(40,150,196),.35,"plain"),
-        ("rp_pot",(176,132,98),.85,"plain"),("rp_box",(120,128,48),.9,"leaf"),("rp_f1",(214,48,74),.7,"plain"),("rp_f2",(226,120,150),.7,"plain"),("rp_f3",(236,200,70),.7,"plain"),("rp_f4",(238,234,226),.7,"plain"),("rp_f5",(196,30,40),.7,"plain"),("rp_f6",(236,150,90),.7,"plain"),("rp_rock",(116,104,86),.92,"rubble"),
-        ("rp_stone",(190,180,158),.85,"ashlar"),("rp_wood",(98,58,40),.7,"plain"),("rp_wframe",(222,226,224),.5,"plain"),("rp_pur",(78,44,84),.7,"plain"),("rp_stain",(72,60,50),.85,"boards"),("rp_stain2",(52,50,48),.7,"boards"),("rp_bark",(128,112,92),.95,"plain"),("rp_soil",(86,64,48),.95,"ground"),("rp_teal",(58,128,108),.5,"plain"),("rp_duck",(120,100,80),.8,"plain"),("rp_goose",(138,126,110),.85,"plain"),("rp_slime",(74,76,56),.95,"rubble")): mat(n,c,r,.6 if n=="rp_gold" else 0,kind=kd)
+        ("rp_pot",(176,132,98),.85,"plain"),("rp_box",(120,128,48),.9,"leaf"),("rp_f1",(202,44,84),.7,"plain"),("rp_f2",(230,150,168),.7,"plain"),("rp_f3",(238,206,98),.7,"plain"),("rp_f4",(242,236,220),.7,"plain"),("rp_f5",(168,18,30),.7,"plain"),("rp_f6",(238,166,104),.7,"plain"),("rp_rock",(116,104,86),.92,"rubble"),
+        ("rp_stone",(190,180,158),.85,"ashlar"),("rp_wood",(98,58,40),.7,"plain"),("rp_wframe",(222,226,224),.5,"plain"),("rp_pur",(78,44,84),.7,"plain"),("rp_stain",(72,60,50),.85,"boards"),("rp_stain2",(52,50,48),.7,"boards"),("rp_bark",(128,112,92),.95,"plain"),("rp_soil",(70,54,42),.95,"ground"),("rp_teal",(58,128,108),.5,"plain"),("rp_duck",(120,100,80),.8,"plain"),("rp_goose",(138,126,110),.85,"plain"),("rp_slime",(74,76,56),.95,"rubble")): mat(n,c,r,.6 if n=="rp_gold" else 0,kind=kd)
     mat("rp_glass",(196,214,214),.12,0.0,kind="glass")
 
 # ================================================================= shared small things
@@ -543,22 +543,78 @@ def palm(k,x,y,z,h,r,n=8,L=1.3,trunk=False):
     for t in tops:
         for i in range(n):
             a=r.uniform(0,2*pi); u=r.uniform(-.7,1.35); d=np.array([math.cos(a)*math.cos(u),math.sin(a)*math.cos(u),math.sin(u)]); s=np.array([-math.sin(a),math.cos(a),0])*.045*L; p=np.array(t); m_=p+d*L*.55; e=p+d*L-np.array([0,0,.22*L]); k.add([p-s*.6,p+s*.6,m_+s,m_-s,e],[(0,1,2,3),(3,2,4),(3,2,1,0),(4,2,3)],"leaf")
+def rose_bush(t,g,c):
+    """one bush after the photographs: a few thin arching canes, small glossy leaflets with bronze young ones, ruffled blooms well apart, buds and faded heads"""
+    U=lambda v:v/(np.linalg.norm(v)+1e-9); V={"rp_leaf1":[],"rp_leaf2":[]}; tips=[]
+    def leaflet(p,d,l,m):
+        d=U(d); w=U(np.cross(d,U(g.normal(size=3)+np.array([0,0,1.4])))); n=np.cross(w,d); V[m].append((p,p+d*l*.5+w*l*.33+n*l*.07,p+d*l,p+d*l*.5-w*l*.33+n*l*.07))
+    def cane(p,d,L,r,deep):
+        q=p; m=max(3,int(L/.09)); young=g.random()<.25
+        for i in range(m):
+            e=q+U(d+g.normal(0,.13,3))*L/m; t.beam(tuple(q),tuple(e),r*(1-.45*i/m),"rp_cane",3); f=(i+1)/m
+            if f>.3 or deep:
+                for _ in range(2 if f>.5 else 1):                         # a leaf: stalk with five leaflets
+                    a=g.uniform(0,2*pi); o=U(np.array([math.cos(a),math.sin(a),g.uniform(-.15,.6)])); s=g.uniform(.05,.085); k="rp_leaf2" if young and f>.7 else "rp_leaf1"
+                    for u,b in((.45,-1),(.45,1),(.8,-1),(.8,1),(1.05,0)): x=np.cross(o,[0,0,1.]); leaflet(q+o*s*1.5*u,o*.6+x*b*.9+np.array([0,0,-.15]),s*g.uniform(.75,1.05),k)
+            if not deep and i>=m//2 and g.random()<.55: a=g.uniform(0,2*pi); cane(e,U(d+np.array([math.cos(a),math.sin(a),.4])*.7),L*g.uniform(.28,.45),r*.6,True)
+            q=e
+        tips.append((q,U(d)))
+    for i in range(int(g.integers(5,8))): a=2*pi*i/6+g.uniform(-.4,.4); cane(np.array([.04*math.cos(a),.04*math.sin(a),0]),U(np.array([math.cos(a)*g.uniform(.12,.55),math.sin(a)*g.uniform(.12,.55),1])),g.uniform(.42,.8),.0075,False)
+    for m,L in V.items():
+        if L: A=np.array(L).reshape(-1,3); n=len(L); t.add(A,[f for i in range(n) for f in((4*i,4*i+1,4*i+2),(4*i,4*i+2,4*i+3))],m)
+    for p,d in tips:
+        h=g.random()
+        if h>.72: continue
+        x=U(np.cross(d,[.3,.9,.1])); y=np.cross(d,x); size=g.uniform(.040,.058); col=c if h>.05 else "rp_faded"
+        if h>.60: t.frustum(*p,p[2]+.03,.010,.004,c,6); continue                 # a bud
+        k0=t.smooth; t.smooth=True
+        for N,op,l,w in((6,1.15,1.0,.62),(5,.72,.92,.58),(5,.36,.8,.5),(3,.12,.66,.42)):       # rings of cupped petals, open outside and closed at the heart
+            a0=g.uniform(0,6)
+            for i in range(N):
+                a=a0+2*pi*i/N+g.normal(0,.1); o=x*math.cos(a)+y*math.sin(a); b=-x*math.sin(a)+y*math.cos(a); L=size*l*g.uniform(.9,1.1); P=[]
+                for v in(0,.4,.75,1.):
+                    th=op*(.55+.65*v)+(.35 if v==1. and N>3 else 0); q=p+(d*math.cos(th*.8)+o*math.sin(th*.8))*L*v; W=size*w*math.sin(pi*(.12+.68*v))
+                    for u in(-1,0,1): P.append(q+b*W*u-o*W*.35*u*u*math.cos(th)+d*W*.30*u*u*math.sin(th)+g.normal(0,.0016,3))
+                t.add(np.array(P),[(3*r+e,3*r+e+1,3*r+e+4,3*r+e+3) for r in range(3) for e in(0,1)],col)
+        t.smooth=k0
 def roses(col):
-    """seventy mapped beds: dug earth with clipped edges and bushes in bloom, one or two varieties to a bed"""
+    """seventy mapped beds: dark crumbly soil almost level with the lawn and bushes in bloom, one or two varieties to a bed"""
     import trees as TR, bpy
-    k=K("roath_rose_beds"); C=["rp_f1","rp_f2","rp_f3","rp_f4","rp_f5","rp_f6"]; r=np.random.default_rng(31); by={c:[] for c in C}; beds=[g for g in find("land_use","flowerbed",(110,2935,195,3146)) if g.area>4]
+    for n,cc,ro in(("rp_cane",(84,82,48),.6),("rp_leaf1",(86,112,54),.45),("rp_leaf2",(122,88,54),.48),("rp_faded",(168,134,92),.85)): mat(n,cc,ro,0,kind="plain")
+    k=K("roath_rose_beds"); C=["rp_f1","rp_f2","rp_f3","rp_f4","rp_f5","rp_f6"]; r=np.random.default_rng(31); by={(c,v):[] for c in C for v in range(3)}; beds=[g for g in find("land_use","flowerbed",(110,2935,195,3146)) if g.area>4]; clod=[]
     for g in beds:
-        for p in polys(g): plane(k,p.buffer(-.06),gz,"rp_soil",4,.17); R=[c[:2] for c in shapely.geometry.polygon.orient(shapely.segmentize(p,2.0),1.0).exterior.coords][:-1]; skirt(k,R,gz,lambda x,y:np.asarray(gz(x,y))+.15,"earth",flip=True)
-        c=r.choice(6,2,replace=False); q=g.buffer(-.3); 
+        for p in polys(g):
+            plane(k,p.buffer(-.05),gz,"rp_soil",4,.145); Q=[c[:2] for c in shapely.geometry.polygon.orient(shapely.segmentize(p.buffer(-.05),2.0),1.0).exterior.coords][:-1]; skirt(k,Q,gz,lambda x,y:np.asarray(gz(x,y))+.145,"rp_soil",flip=True)
+            # the lawn swells a little towards the bed and is cut off sharply with a half-moon iron
+            e=shapely.geometry.polygon.orient(shapely.segmentize(Polygon(p.exterior),1.5),1.0).exterior; a=np.asarray(e.coords)[:-1,:2]; o=shapely.line_interpolate_point(p.buffer(.55).exterior,shapely.line_locate_point(p.buffer(.55).exterior,shapely.points(a))); o=shapely.get_coordinates(o); n=len(a); u=p.buffer(-.05).exterior; b=shapely.get_coordinates(shapely.line_interpolate_point(u,shapely.line_locate_point(u,shapely.points(a)))) if u else a
+            if len(b)==n: k.add(np.vstack([np.column_stack([o,np.asarray(gz(*o.T))+.06]),np.column_stack([a,np.asarray(gz(*a.T))+.185]),np.column_stack([b,np.asarray(gz(*b.T))+.12])]),[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)],"g_lawn"); k.add(np.vstack([np.column_stack([a,np.asarray(gz(*a.T))+.185]),np.column_stack([b,np.asarray(gz(*b.T))+.12])]),[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)],"rp_soil")
+            q=p.buffer(-.38)
+            if not q.is_empty: x0,y0,x1,y1=q.bounds; X,Y=np.meshgrid(np.arange(x0,x1,.62),np.arange(y0,y1,.62)); m=shapely.contains_xy(q,X,Y); clod+=[(x,y,float(gz(x,y))+.145,r.uniform(0,2*pi),r.uniform(.85,1.15)) for x,y in zip(X[m],Y[m])]
+        c=r.choice(6,2,replace=False); q=g.buffer(-.3)
         if q.is_empty: continue
-        x0,y0,x1,y1=q.bounds; X,Y=np.meshgrid(np.arange(x0,x1,.72),np.arange(y0,y1,.72)); X=X.ravel()+r.uniform(-.14,.14,X.size); Y=Y.ravel()+r.uniform(-.14,.14,Y.size); m=shapely.contains_xy(q,X,Y); half=r.random()<.35; cx=g.centroid.x
-        for x,y in zip(X[m],Y[m]): by[C[int(c[1 if half and x>cx else 0])]].append((x,y,float(gz(x,y))+.12,r.uniform(0,2*pi),r.uniform(.75,1.2)))
-    k.finish(col)
-    for i,(c,P) in enumerate(by.items()):
-        if not P: continue
-        t=K("proto_rose_"+c); g=np.random.default_rng(i)
-        for j in range(11): a=g.uniform(0,2*pi); d=g.uniform(.05,.3); h=g.uniform(.35,.8); t.beam((0,0,0),(d*math.cos(a),d*math.sin(a),h),.008,"leaf",3); [ell(t,(d*math.cos(a)*u+g.normal(0,.05),d*math.sin(a)*u+g.normal(0,.05),h*u),(.09,.09,.055),"leaf",5,3,g.uniform(0,3)) for u in(.45,.7,.92)]; (ell(t,(d*math.cos(a),d*math.sin(a),h+.04),(.055,.055,.04),c,6,4) if j<8 else None)
-        o=t.finish(bpy.data.collections.new("tmp_"+c)); P=np.array(P); e=np.zeros((len(P),3)); e[:,2]=P[:,3]; TR.instancer("roath_roses_"+c,o,P[:,:3],np.column_stack([P[:,4]]*3),e,col)
+        x0,y0,x1,y1=q.bounds; X,Y=np.meshgrid(np.arange(x0,x1,.66),np.arange(y0,y1,.66)); X=X.ravel()+r.uniform(-.16,.16,X.size); Y=Y.ravel()+r.uniform(-.16,.16,Y.size); m=shapely.contains_xy(q,X,Y); half=r.random()<.35; cx=g.centroid.x
+        for x,y in zip(X[m],Y[m]): by[C[int(c[1 if half and x>cx else 0])],int(r.integers(3))].append((x,y,float(gz(x,y))+.13,r.uniform(0,2*pi),r.uniform(.8,1.25)))
+    k.finish(col); tmp=bpy.data.collections.new("tmp_roses")
+    def scatter(n,t,P): o=t.finish(tmp); P=np.array(P); e=np.zeros((len(P),3)); e[:,2]=P[:,3]; TR.instancer(n,o,P[:,:3],np.column_stack([P[:,4]]*3),e,col)
+    for i,((c,v),P) in enumerate(by.items()):
+        if P: t=K(f"proto_rose_{c}_{v}"); rose_bush(t,np.random.default_rng(i),c); scatter(f"roath_roses_{c}_{v}",t,P)
+    if clod:                                                                      # crumbs of soil and bark
+        t=K("proto_clods"); g=np.random.default_rng(9)
+        for _ in range(150): s=g.uniform(.006,.024); ell(t,(g.uniform(-.33,.33),g.uniform(-.33,.33),s*.25),(s,s*g.uniform(.6,1.1),s*.7),"rp_soil" if g.random()<.75 else "rp_bark",5,3,g.uniform(0,3))
+        scatter("roath_soil",t,clod)
+def turf(col):
+    """real blades of mown grass on the lawns people walk past: rose garden, conservatory and the way between them"""
+    import trees as TR, bpy
+    for n,cc in(("rp_blade1",(112,138,58)),("rp_blade2",(142,150,82))): mat(n,cc,.6,0,kind="plain")
+    box=sbox(104,2930,222,3214); M=TR.Mask(box); L=shapely.union_all([shapely.make_valid(g) for g in find("land_use","park",(104,2930,222,3214))]).intersection(box); beds=shapely.union_all([g.buffer(-.02) for g in find("land_use","flowerbed",(100,2930,225,3220))]); shapely.prepare(beds); shapely.prepare(L); r=np.random.default_rng(77)
+    X,Y=np.meshgrid(np.arange(104,222,.27),np.arange(2930,3214,.27)); P=np.column_stack([X.ravel(),Y.ravel()])+r.uniform(-.08,.08,(X.size,2)); P=P[M.at(P)==0]; P=P[shapely.contains_xy(L,*P.T)]; P=P[~shapely.dwithin(beds,shapely.points(P),.12)]; n=len(P)
+    rim=shapely.distance(beds,shapely.points(P)); z=np.asarray(gz(*P.T))+np.maximum(.085,np.interp(rim,[0,.55],[.20,.085])); tmp=bpy.data.collections.new("tmp_turf"); v=r.integers(0,3,n); print("turf",n)
+    for q in range(3):
+        g=np.random.default_rng(q); t=K(f"proto_turf_{q}")
+        for m,c in(("rp_blade1",52),("rp_blade2",16)):
+            b=g.uniform(-.17,.17,(c,2)); a=g.uniform(0,2*pi,c); h=g.uniform(.022,.046,c); w=.0022; s=np.column_stack([np.cos(a),np.sin(a)])*w; l=np.column_stack([np.cos(a+1.3),np.sin(a+1.3)])*(h*g.uniform(.1,.8,c))[:,None]
+            V=np.stack([np.column_stack([b-s,np.zeros(c)-.01]),np.column_stack([b+s,np.zeros(c)-.01]),np.column_stack([b+s*.8+l*.4,h*.65]),np.column_stack([b-s*.8+l*.4,h*.65]),np.column_stack([b+l,h])],1).reshape(-1,3); t.add(V,[f for i in range(c) for f in((5*i,5*i+1,5*i+2,5*i+3),(5*i+3,5*i+2,5*i+4))],m)
+        i=v==q; e=np.zeros((i.sum(),3)); e[:,2]=r.uniform(0,2*pi,i.sum()); TR.instancer(f"roath_turf_{q}",t.finish(tmp),np.column_stack([P[i],z[i]]),np.ones((i.sum(),3))*r.uniform(.85,1.15,(i.sum(),1)),e,col)
 def bridges(col):
     """balustraded stone bridge below the lake, green lattice bridge with the city's chevrons, iron bridge by the conservatory; the rocky weir"""
     k=K("roath_brook_bridges"); d=np.array([.913,.407]); n=np.array([-d[1],d[0]]); c=np.array([187.0,3211.45]); Z=lambda x,y:np.maximum(np.asarray(gz(x,y)),19.75)
@@ -671,7 +727,7 @@ def birds(col):
         x,y=r.uniform(108,125),r.uniform(3335,3380)
         if d.contains(Point(x,y)): P.append((x,y,DZ+2.95,r.uniform(0,6.28))); n+=1
     people(P,"walk",col,9)
-PARTS=dict(scott=scott,dam=dam,spillway=spillway,cafe=cafe,deck=deck,boathouse=boathouse,boats=boats,conservatory=conservatory,roses=roses,bridges=bridges,trees=trees,furniture=furniture,birds=birds)
+PARTS=dict(scott=scott,dam=dam,spillway=spillway,cafe=cafe,deck=deck,boathouse=boathouse,boats=boats,conservatory=conservatory,roses=roses,turf=turf,bridges=bridges,trees=trees,furniture=furniture,birds=birds)
 def falls_mat():
     """broken white water: bright streaks over dark, finely divided across the fall"""
     import bpy

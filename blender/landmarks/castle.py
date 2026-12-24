@@ -303,13 +303,14 @@ def weld(mb):
 def moat_poly():
     return next(max(polys(geom_xy(r["geometry"])),key=lambda g:g.area) for r in table("water") if r["id"].startswith("af0e34a1"))
 def build_ground(col):
-    moat=moat_poly(); outer=Polygon(moat.exterior); inner=Polygon(max(moat.interiors,key=lambda r:Polygon(r).area))
+    moat=moat_poly(); outer0=Polygon(moat.exterior); inner0=Polygon(max(moat.interiors,key=lambda r:Polygon(r).area))
+    outer=outer0.buffer(4.6)          # laser survey: water at 8.5 m inside the mapped ring; the motte runs straight down into it, a turf bank climbs to the green (11.7 m) over 4 to 5 m on the other side
     # motte: steep, slightly slumped turf cone with a worn lip and terracettes
     mb=CB("castle_motte"); N,Rn=180,22; ring=[]; kb=ngon(*KC,16.4,40)
     for i in range(N):
-        a=2*math.pi*i/N; d=np.array((math.cos(a),math.sin(a))); ray=LineString([KC,KC+d*80]); r0=ray.intersection(kb.exterior).distance(Point(KC)); r1=ray.intersection(inner.exterior); r1=(r1 if r1.geom_type=="Point" else r1.geoms[0]).distance(Point(KC))
+        a=2*math.pi*i/N; d=np.array((math.cos(a),math.sin(a))); ray=LineString([KC,KC+d*80]); r0=ray.intersection(kb.exterior).distance(Point(KC)); r1=ray.intersection(inner0.exterior); r1=(r1 if r1.geom_type=="Point" else r1.geoms[0]).distance(Point(KC))
         for j in range(Rn+1):
-            t=j/Rn; r=r0+(r1-r0)*t; x,y=KC+d*r; g=ground_z(x,y)+.1; s=.66*t+.34*(t*t*(3-2*t)); amp=math.sin(math.pi*min(1,t*1.05))
+            t=j/Rn; r=r0+(r1-r0)*t; x,y=KC+d*r; g=8.25; s=.86*t+.14*(t*t*(3-2*t)); amp=math.sin(math.pi*min(1,t*1.05))
             z=KTOP-(KTOP-g)*s+lump(x,y)*.42*amp+.10*math.sin((KTOP-g)*s*5.2+lump(x*.6,y*.6)*3)*amp
             q=np.array((x,y)); along=np.dot(q-STAIR0,-SU); lat=abs(np.dot(q-STAIR0,np.array((-SU[1],SU[0]))))
             if lat<3.0 and along>-1: z=min(z,stair_z(x,y)-.3)
@@ -317,14 +318,14 @@ def build_ground(col):
     mb.add(ring,[(i*(Rn+1)+j,i*(Rn+1)+j+1,((i+1)%N)*(Rn+1)+j+1,((i+1)%N)*(Rn+1)+j) for i in range(N) for j in range(Rn)],"castle_turf")
     mb.add([ring[i*(Rn+1)] for i in range(N)],[tuple(range(N))],"castle_turf"); weld(mb); mb.finish(col,smooth=True)
     # moat: turf banks inside the mapped ring and still, dark water between them
-    mb=CB("castle_moat"); wz=min(base_z(outer)-.6,G-1.3); RX=random.Random(4)
-    for poly,sgn in((outer,-1),(inner,1)):
+    mb=CB("castle_moat"); wz=8.5; RX=random.Random(4)
+    for poly,sgn,prof in((outer,-1,((-.4,-1),(0,None),(1.6,.40),(2.6,.66),(3.6,.89),(4.5,.97),(5.6,1.15))),):
         e=shapely.geometry.polygon.orient(poly,1.0).segmentize(1.4).exterior; a=np.asarray(e.coords)[:-1]; n=len(a); rows=[]
-        for k,(off,dz) in enumerate(((-.4,-1),(0,None),(.7,.45),(1.5,.8),(2.3,1.15))):
+        for k,(off,dz) in enumerate(prof):
             bx=poly.buffer(sgn*off).exterior if off else e; pts=[bx.interpolate(bx.project(Point(p))) for p in a]
             rows+=[(p.x+(RX.uniform(-.12,.12) if k>1 else 0),p.y+(RX.uniform(-.12,.12) if k>1 else 0),(lambda g:g+(.25 if sgn<0 else .11) if dz is None else g-.25 if dz<0 else g+.08-(g+.18-wz+.15)*dz)(ground_z(p.x,p.y))) for p in pts]
-        f=[(i+k*n,(i+1)%n+k*n,(i+1)%n+(k+1)*n,i+(k+1)*n) for k in range(4) for i in range(n)]; mb.add(rows,f if sgn<0 else [q[::-1] for q in f],"castle_turf_d")
-    mb.flat(outer.buffer(-.4).difference(inner.buffer(.4)),wz,"castle_moat"); mb.finish(col)
+        f=[(i+k*n,(i+1)%n+k*n,(i+1)%n+(k+1)*n,i+(k+1)*n) for k in range(len(prof)-1) for i in range(n)]; mb.add(rows,f if sgn<0 else [q[::-1] for q in f],"castle_turf_d")
+    mb.flat(outer0.buffer(.4).difference(inner0.buffer(-.4)),wz,"castle_moat"); mb.finish(col)
     # lawn, medieval earth bank against the E / NE / SE walls, path climbing it to the wall-walk
     mb=CB("castle_green"); gp=green_poly().difference(outer.buffer(-.02)).buffer(0); line=LineString([(-146,516.5)]+IN_E[2:-1])
     bank=line.buffer(18.5).intersection(gp).intersection(Polygon([(-146.6,500),(-90,500),(-90,730),(-236.1,730),(-236.1,600),(-146.6,560)]))

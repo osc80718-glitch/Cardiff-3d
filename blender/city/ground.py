@@ -73,7 +73,7 @@ def strata(name, rgb):
     v=N.new("ShaderNodeVectorMath"); v.operation="MULTIPLY"; v.inputs[1].default_value=(.012,.012,.9); L.new(g.outputs["Position"],v.inputs[0]); f=_noise(N,L,v.outputs[0],1,5,.65)
     C=_mix(N,L,_rng(N,L,f,0,.75,.54,.66),s,(176,160,142)); C=_mix(N,L,_rng(N,L,f,.7,0,.34,.44),C,(98,74,62)); L.new(C,b.inputs["Base Color"]); _bump(N,L,b,_noise(N,L,g.outputs["Position"],.9,6,.7),.9,.5); return m
 SIMPLE = {  # name: (rgb, roughness, texture kind) - muted, photographic tones
- "g_lawn":((98,112,64),.95,"ground"),"g_rough":((116,116,70),.95,"ground"),"g_meadow":((122,122,76),.95,"ground"),"g_farm":((132,122,84),.95,"ground"),
+ "g_lawn":((102,120,54),.95,"ground"),"g_rough":((116,116,70),.95,"ground"),"g_meadow":((122,122,76),.95,"ground"),"g_farm":((132,122,84),.95,"ground"),
  "g_garden":((96,106,62),.95,"ground"),"g_wood":((74,72,48),.95,"ground"),"g_scrub":((88,92,56),.95,"ground"),"g_shrub":((76,84,50),.95,"ground"),
  "g_churchyard":((94,104,66),.95,"ground"),"g_reedbed":((112,104,68),.95,"ground"),"g_marsh":((104,104,70),.9,"ground"),"g_hard":((128,125,118),.92,"asphalt"),
  "g_yard":((112,110,105),.92,"asphalt"),"g_campus":((132,128,118),.92,"asphalt"),"g_waste":((124,112,92),.95,"ground"),"g_rail":((104,97,88),.95,"asphalt"),
@@ -237,7 +237,15 @@ def water_bodies():
         zf=_river_level(ln if ln.geom_type=="LineString" else max(ln.geoms,key=lambda q:q.length),rrow)
         add("river",shapely.union_all([U,*fill]),zf,"water_river")
     add("bay",bay,const(BAY_Z),"water_bay")
-    lake=("lake","pond","reservoir","basin","moat")
+    lake=("lake","pond","reservoir","basin","moat"); import survey
+    def still(kind,g,z,m):
+        """still water at its surveyed level (the lower quarter of the laser's returns); where it lies deep in the ground the banks climb outwards from the mapped edge"""
+        q=next((g.buffer(-d) for d in(2.5,.8) if g.buffer(-d).area>15),g); a,b,c,d=q.bounds; X,Y=np.meshgrid(np.arange(a,c,max(.7,(c-a)/160)),np.arange(b,d,max(.7,(d-b)/160))); i=shapely.contains_xy(q,X,Y); v=np.asarray(survey.dtm(X[i],Y[i]),float) if survey.have() and i.any() else np.zeros(0); v=v[np.isfinite(v)]; top=float(base_z(g))
+        if len(v)>12 and np.subtract(*np.percentile(v,[75,25]))<.7: z=min(round(float(np.percentile(v,25)),1),top-.15)
+        if kind!="lake" and top-z>1.2:
+            wide=g.buffer(4.6).difference(shapely.union_all([o for _,o in P if o is not g and o.intersects(g.buffer(5))]).buffer(1))
+            if not any(shapely.box(*bb).intersects(wide) and geom_xy(r["geometry"]).intersects(wide) for r in table("building") for bb in [geom_xy(r["geometry"]).bounds] if abs(bb[0]-a)<120 and abs(bb[1]-b)<120): kind,g="pit",mpoly(wide)
+        add(kind,g,const(z),m)
     for r,g in sorted(P,key=lambda q:-q[1].area):
         c,n=r["class"],pname(r); q=g.representative_point()
         if id(r) in used or n=="Cardiff Bay" or c=="swimming_pool" or r["subtype"]=="physical" or (r["level"] or 0)<0: continue
@@ -246,11 +254,11 @@ def water_bodies():
         elif c=="basin" and g.area>50000: add("dock",g,const(base_z(g)-.8),"water_bay")                                       # Bute East Dock
         elif c=="water" and q.y<-3200 and g.distance(bay)<80 and q.x>700: add("dock",g,const(BAY_Z),"water_bay")               # barrage sluices, fish pass
         elif c=="water" and not n and 100<g.area and g.length**2/g.area>150: add("feeder",g,below(1.3),"water_river")           # long thin unnamed pieces of the Dock Feeder
-        elif c=="water" and -330<q.x<-200 and 570<q.y<690: add("moat",g,const(base_z(g)-.8),"water_river")                    # the keep's moat
+        elif c=="water" and -330<q.x<-200 and 570<q.y<690: still("moat",g,base_z(g)-.8,"water_river")                    # the keep's moat
         elif c in("canal",): add("feeder",g,below(1.3),"water_river")
         elif c in("river","stream"): add("stream",g,below(.9),"water_river")
-        elif c=="moat": add("moat",g,const(base_z(g)-.8),"water_river")
-        elif c in lake+("water",) and g.area>140: add("lake" if g.area>50000 else "pond",g,const(base_z(g)-(.8 if g.area>1000 else .5)),"water_river" if g.area<50000 else "water_bay")
+        elif c=="moat": still("moat",g,base_z(g)-.8,"water_river")
+        elif c in lake+("water",) and g.area>140: still("lake" if g.area>50000 else "pond",g,base_z(g)-(.8 if g.area>1000 else .5),"water_river" if g.area<50000 else "water_bay")
     half={"Dock Feeder Canal":2.7,"Junction Canal":3.5,"Roath Brook":1.8,"Cadoxton River":2.4,"Whitchurch Brook":1.3,"Nant-fawr":1.6,"Nant y Wedal":1.2,"East Brook":1.2,"Nant Cydfin":1.2}
     for r,g in Ln:
         n,t=pname(r),tags(r)
@@ -295,7 +303,7 @@ def edge_styles(p, g, k, nat, rock):
     s[(k=="bay")&isn]=1; s[(k=="bay")&isr]=2; s[(k=="dock")&isr&(y<-3000)]=2
     s[k=="river"]=1; s[(k=="river")&(y>-620)&(y<445)&(x>-620)&(x<-150)]=5; s[(k=="river")&isr]=2
     s[k=="sea"]=2; s[(k=="sea")&(g>12)]=3; s[(k=="sea")&(((x>1140)&(x<1300)&(y>-2740))|((x>795)&(x<885)&(y<-3255)&(y>-3500)))]=0     # lock mouths are quays
-    s[k=="lake"]=4; s[np.isin(k,["pond","moat","stream"])]=1; s[k=="feeder"]=4; s[(k=="feeder")&isn]=1
+    s[k=="lake"]=4; s[np.isin(k,["pond","moat","stream","pit"])]=1; s[k=="feeder"]=4; s[(k=="feeder")&isn]=1
     return s
 def banks(res, U, H, R, col):
     mb=NM("ground_banks"); rk=NM("ground_quays"); rng=np.random.default_rng(5); stones=[]
@@ -314,7 +322,7 @@ def banks(res, U, H, R, col):
             # inward normals from a lightly smoothed outline
             sm=1.5 if np.isin(kind,["sea","river"]).any() else .6; t=nd.gaussian_filter1d(np.roll(p,-1,0)-np.roll(p,1,0),sm,axis=0,mode="wrap"); t/=np.maximum(np.hypot(*t.T),1e-9)[:,None]; nn=np.column_stack([-t[:,1],t[:,0]])
             D=np.array([WIDTH[k] for k in names]); D[(kind=="sea")&(st==2)]=12.; D[np.isin(kind,["pond","moat"])&(st==1)]=1.6; D[np.isin(kind,["stream","feeder"])&(st==1)]=.9
-            D*=.8+.45*vnoise(p[:,0],p[:,1],23.,3)
+            D*=.8+.45*vnoise(p[:,0],p[:,1],23.,3); D[kind=="pit"]=4.6
             for _ in range(5):                                          # narrow channels and tight corners get narrower banks
                 bad=D>.05; qp=shapely.points(p+nn*(D*2.2)[:,None]); bad&=~(shapely.contains(U,qp)&(shapely.distance(bd,qp)>D*1.5))
                 if not bad.any(): break

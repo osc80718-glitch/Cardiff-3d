@@ -84,7 +84,7 @@ def texture(m,kind,rgb,rough):
     elif kind=="pavers":     # long granite planks in mixed pink-buff and grey
         C,j=bricks(1.2,.4,.006,sh(1.16,(1.10,1,.90)),sh(.70,(.94,1,1.06)),sh(.42),.37); C=tone(tone(C,rng(noise(P,.22,4),.86,1.12)),rng(noise(P,3.0,3),.9,1.08)); bump(j,.2,.004)
     elif kind=="ground":
-        C=tone(tone(C,rng(noise(P,.035,5),.70,1.25)),rng(noise(P,1.7,6,.7),.72,1.25)); C=mix(rng(noise(P,.09,4),0,.35,.5,.75),C,sh(1.15,(1.35,1.05,.75))); bump(noise(P,5,5,.7),.5,.06)
+        C=tone(tone(C,rng(noise(P,.035,5),.70,1.25)),rng(noise(P,1.7,6,.7),.72,1.25)); C=mix(rng(noise(P,.09,4),0,.35,.5,.75),C,sh(1.15,(1.35,1.05,.75))); C=tone(C,rng(noise(P,42,3,.75),.62,1.42)); bump(math_("ADD",noise(P,5,5,.7),math_("MULTIPLY",noise(P,60,2,.7),.35)),.6,.06)      # blades and crumbs close up
     elif kind=="water":
         C=tone(C,rng(noise(P,.006,4),.75,1.35)); f=1.6 if "sea" in m.name else 1.0
         h=math_("ADD",noise(scaled(P,(1,.55,1)),.35/f,5,.6),math_("MULTIPLY",noise(P,1.9,3),.25)); bump(h,.22*f,.35); b.inputs["IOR"].default_value=1.33
