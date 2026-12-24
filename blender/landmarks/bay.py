@@ -266,3 +266,6 @@ def quay(col):
 PARTS={"quay":quay,"wmc":wmc,"senedd":senedd,"hywel":hywel,"pierhead":pierhead,"plass":plass,"water":water_tower,"sculptures":sculptures}
 def build(col):
     CP._mats(); bay_mats(); only=os.environ.get("BAY_ONLY"); [f(col) for n,f in PARTS.items() if not only or n in only.split(",")]
+    import fit                                                                                       # heights from the laser survey: (modelled, measured)
+    fit.refit(col,[dict(only=("wmc_shell",),pts=[(0,0),(18,17),(24,25),(37,39.2)],g=9.1),dict(only=("wmc_strata",),id="fbba6d",pts=[(0,0),(13.2,20.6),(20,24)],g=9.1),dict(only=("wmc_strata",),pts=[(0,0),(14,14.6),(21,19.6),(23,21.6)],g=9.1),
+        dict(only=("ty_hywel",),poly=Point(1155.5,-1387).buffer(20),pts=[(0,0),(18.3,28.6),(21.6,31.0)],g=9),dict(only=("ty_hywel",),pts=[(0,0),(18.3,23.4),(21.6,25.6)],g=9),dict(only=("water_tower",),pts=[(0,0),(21.6,24.0)],g=8.3),dict(only=("pierhead",),pts=[(0,0),(8,8),(15.8,13.9),(23,23.4),(32.9,34.2)],g=9),dict(only=("senedd",),pts=[(0,0),(4,4),(16.4,13.8),(17.6,15.8),(26.3,23.2)],g=9.9)])

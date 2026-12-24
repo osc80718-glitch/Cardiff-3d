@@ -749,3 +749,6 @@ def build_animals(col):
 
 def build(col):
     build_ground(col); build_walls(col); build_keep(col); build_south(col); build_west(col); build_animals(col)
+    import fit; w=dict(buf=.35,only=("castle_west_towers","castle_apartments","castle_clock_tower","castle_lodging_walls"))       # heights from the laser survey
+    fit.refit(col,[dict(id="e0f9d1",pts=[(0,0),(9,9),(39.5,35.4),(42.3,37.6),(47,40.8)],**w),dict(id="fdbee2",pts=[(0,0),(8,8),(30.1,27.7),(38.4,32.6),(43,35.5)],**w),dict(id="2914d0",pts=[(0,0),(8,8),(25.7,22.8),(28.6,27.0)],**w),
+        dict(id="7cb8b8",pts=[(0,0),(8,8),(26.5,24.2),(27.9,27.5)],**w),dict(id="e6abd9",pts=[(0,0),(4,4),(12,9.2),(16.5,11),(26,23)],**w),dict(id="9ebfe0",pts=[(0,0),(8,8),(15.5,14.1),(18.9,15.9)],**w)])

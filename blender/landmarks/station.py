@@ -463,7 +463,7 @@ def passengers(col,I):
 
 # ====================================================================== south entrance and railway offices
 def south(col):
-    p=foot("756d55d2",.35); G=float(ground_z(-62,-212))+.3; k=K("station_south_entrance",(0,0),0,G); H=8.2; R=ring_(p)
+    p=foot("756d55d2",.35); G=float(ground_z(-62,-212))+.3; k=K("station_south_entrance",(0,0),0,G); H=7.0; R=ring_(p)
     for f in edges(R):
         m=np.array(f(f.L/2,0,1.0)[:2]); street=f.n[1]<.25 and f.L>3.2 and m[1]<-196
         if street: wall(k,f,-1.5,H,[(f.L/2,.05,f.L-1.0,H-2.0,None)],"cs_white"); BY.curtain(k,Fr(f(.5,0,-.35)[:2],f(f.L-.5,0,-.35)[:2]),.05,H-1.95,"cs_glass",1.5,3,.04,0,"dark_frame",.14); rbox(k,f,0,f.L,H-1.7,H-.2,.0,.12,"cs_dark")
@@ -471,11 +471,11 @@ def south(col):
         rbox(k,f,0,f.L,-1.5,.4,0,.06,"granite")
         if street and f.L>12: double_arrow(k,f,f.L/2-3.9,H-1.45,.95,"nr_red",.18); words(k,f,"CARDIFF CENTRAL",f.L/2+.9,H-1.2,6.6,"sign_white",.16)
     k.prism(p.buffer(1.4,join_style=2),H,H+.4,"cs_dark",bottom=True)
-    q=p.buffer(-3.5,join_style=2).buffer(1.0,join_style=2); q=max(polys(q),key=lambda g:g.area); [BY.curtain(k,f,H+.4,H+2.6,"cs_blue",1.8,1,.04,0,"cs_dark",.1) for f in edges(ring_(shapely.geometry.polygon.orient(q,1.0))) if f.L>1]; k.prism(q.buffer(2.6).simplify(.3),H+2.6,H+3.0,"cs_dark",bottom=True)      # raised roof with a deep overhang
-    for x,y in((-58.5,-207.5),(-66.5,-215.0)): k.beam((x,y,-1),(x+2.6,y+2.2,H+2.7),.45,"cs_dark",10)      # raking pylons
+    q=p.buffer(-3.5,join_style=2).buffer(1.0,join_style=2); q=max(polys(q),key=lambda g:g.area); [BY.curtain(k,f,H+.4,H+1.3,"cs_blue",1.8,1,.04,0,"cs_dark",.1) for f in edges(ring_(shapely.geometry.polygon.orient(q,1.0))) if f.L>1]; k.prism(q.buffer(2.6).simplify(.3),H+1.3,H+1.7,"cs_dark",bottom=True)      # raised roof with a deep overhang
+    for x,y in((-58.5,-207.5),(-66.5,-215.0)): k.beam((x,y,-1),(x+2.6,y+2.2,H+1.4),.45,"cs_dark",10)      # raking pylons
     k.finish(col)
     k=K("station_offices",(0,0),0,0)
-    for i,nf,m in(("9724c8aa",2,"stn_brick"),("fa5962c5",1,"wm_brick"),("a686164a",3,"stn_brick")):
+    for i,nf,m in(("9724c8aa",1,"stn_brick"),("fa5962c5",1,"wm_brick"),("a686164a",3,"stn_brick")):
         q=foot(i,.5); q=max(polys(q.buffer(-1.2,join_style=2).buffer(1.2,join_style=2)),key=lambda g:g.area); z=base_z(q); s=K("t"); BY.office(s,ring_(shapely.geometry.polygon.orient(q,1.0)),nf,3.3,m,"concrete",1.5,1.5,3.4); k.stamp(s,0,0,z)
     k.finish(col)
 
@@ -599,12 +599,12 @@ def offices(col):
     """One, Two and Four Central Square, the Interchange and its flats, and the government hub, after photographs"""
     k=K("central_square_offices",(0,0),0,0); g=lambda P:float(np.mean(ground_z(*np.asarray(P.exterior.coords)[:,:2].T)))+.3; ri=lambda P:ring_(shapely.geometry.polygon.orient(P,1.0))
     def core(P,z,h,low,seed,inn=.5): k.prism(P.buffer(-inn,join_style=2),z+low,z+h+.05,"cs_navy",top="roof_flat",bottom=True); k.prism(P.buffer(-2.6,join_style=2),z-1,z+low+.1,"cs_navy"); plant(k,P,z+h,seed,8)
-    P=foot("d2b7a662",.5); z=g(P); frames(k,ri(P),z,8,3.95,low=1,seed=5); core(P,z,31.6,3.95,3); k.prism(P.buffer(-6,join_style=2),z+31.6,z+35.2,"cs_navy",top="roof_metal")
+    P=foot("d2b7a662",.5); z=g(P); frames(k,ri(P),z,8,4.3,low=1,seed=5); core(P,z,34.4,4.3,3); k.prism(P.buffer(-6,join_style=2),z+34.4,z+37.6,"cs_navy",top="roof_metal")
     P=foot("8ac38ba4",.5); z=g(P); finned(k,ri(P),z,10,4.05,bay=1.5,band=2,low=2); core(P,z,40.5,8.1,4); k.prism(P.buffer(-5,join_style=2),z+40.5,z+43.5,"cs_navy",top="roof_metal")
     P=foot("bed4c4ff",.12); z=g(P); finned(k,ri(P),z,11,3.85,bay=1.45,band=1,low=2,fin="cladding_grey",o=.42,bandh=.32,cols=8); core(P,z,42.3,7.7,5); k.prism(P.buffer(-5,join_style=2),z+42.3,z+45.4,"cs_navy",top="roof_metal")
     # Ty William Morgan: a tall block to the east and a lower one to the west with a blank core between
     P=foot("e6b45ec9",.5); z=g(P); a=np.array((-129.5,59.0)); d=np.array((-.432,.902)); e=np.array((.902,.432)); half=lambda s,w:Polygon([tuple(a+e*x+d*y) for x,y in((s,-40),(s+w,-40),(s+w,80),(s,80))]); Ea=max(polys(P.intersection(half(2.2,90))),key=lambda q:q.area).simplify(.8); We=max(polys(P.intersection(half(-92.2,90))),key=lambda q:q.area).simplify(.8); Mi=P.intersection(half(-2.2,4.4))
-    gridded(k,ri(Ea),z,13,3.85,low=2,crown=1); core(Ea,z,12*3.85,7.7,6,.45); gridded(k,ri(We),z,10,3.85,low=2); core(We,z,38.5,7.7,7,.45); [k.prism(q,z-1,z+44,"cs_core",top="roof_flat") for q in polys(Mi) if q.area>2]
+    gridded(k,ri(Ea),z,13,4.2,low=2,crown=1); core(Ea,z,12*4.2,8.4,6,.45); gridded(k,ri(We),z,12,4.05,low=2); core(We,z,48.6,8.1,7,.45); [k.prism(q,z-1,z+53,"cs_core",top="roof_flat") for q in polys(Mi) if q.area>2]
     def flats(i,h,nf,seed,ms,tol=.3):
         P=foot(i,tol); z=g(P); fh=h/nf; r=np.random.default_rng(seed); k.prism(P.buffer(-.4,join_style=2),z-1.5,z+h,"cs_navy",top="roof_flat")
         for f in edges(ri(P)):
@@ -616,9 +616,9 @@ def offices(col):
                     a0,a1=i_*w,(i_+1)*w; c=a0+w*(.36 if (i_+sh)%2 else .64); rbox(k,f,a0,a1,zz+.12,zz+fh-.32,-.35,-.12 if (i_*3+j//2)%5 else -.04,ms[(i_*3+j//2)%5==0]); k.add([f(c-.5,zz+.35,-.02),f(c+.5,zz+.35,-.02),f(c+.5,zz+fh-.42,-.02),f(c-.5,zz+fh-.42,-.02)],[(0,1,2,3)],"cs_blue")
             rbox(k,f,0,f.L,z+h-.32,z+h+1.1,-.35,.02,ms[0])
         plant(k,P,z+h,seed,6); return z
-    flats("f50c466f",69,23,9,("cs_panelw","cs_metal")); flats("8a5f6f54",27,9,10,("cs_panelw","cs_metal"))
+    flats("f50c466f",79,25,9,("cs_panelw","cs_metal")); flats("8a5f6f54",42.5,14,10,("cs_panelw","cs_metal"))
     # bus interchange: bays under the parking decks, which are wrapped in folded metal panels
-    P=foot("c10d68aa",.3); z=g(P); lo,hi=z+6.2,z+20.0; k.prism(P.buffer(-.5,join_style=2),lo,hi,"cs_dark",top="roof_flat",bottom=True); k.flat(P.buffer(-.5),lo-.02,"cs_white",up=False)
+    P=foot("c10d68aa",.3); z=g(P); lo,hi=z+6.2,z+13.0; k.prism(P.buffer(-.5,join_style=2),lo,hi,"cs_dark",top="roof_flat",bottom=True); k.flat(P.buffer(-.5),lo-.02,"cs_white",up=False)
     for f in edges(ring_(P)):
         n=max(1,int(round(f.L/1.25)))
         for i in range(n): a0,a1=f.L*i/n+.04,f.L*(i+1)/n-.04; o=.12 if i%2 else -.05; q=[f(a0,lo-.3,-.3+o),f(a1,lo-.3,-.15-o),f(a1,hi+1.0,-.15-o),f(a0,hi+1.0,-.3+o)]; k.add(q,[(0,1,2,3),(3,2,1,0)],"cs_champagne" if (i*7)%5 else "cs_bronze")

@@ -200,3 +200,4 @@ def build(col):
     # forecourt kerb/paving round the building
     ap=fan.buffer(3.2)-fan; pod.flat(ap,FL-.12,"paving"); pod.walls(fan.buffer(3.2),G-.3,FL-.12,"paving_dark")
     for m in(mb,gl,bl,pod,cr): m.finish(col)
+    import fit; fit.refit(col,[dict(only=("hotel_podium",),pts=[(0,0),(5.4,9.2),(7.1,10.4)],g=8.7),dict(only=("hotel_",),pts=[(0,0),(30.2,34.0),(39.6,45.2)],g=8.7)])      # heights from the laser survey

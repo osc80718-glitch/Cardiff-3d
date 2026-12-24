@@ -170,11 +170,11 @@ def st_davids_hall(col):
             rbox(k,f,0,f.L,z,z+b,-.3,.35,"cc_rib"); m=int(f.L/.5); [rbox(k,f,f.L*(x+.5)/m-.09,f.L*(x+.5)/m+.09,z+.05,z+b-.05,.35,.45,"cc_rib",False,False) for x in range(m)] if m else None
             BY.curtain(k,Fr(f(0,0,-.5)[:2],f(f.L,0,-.5)[:2]),z+b,z+b+h-.4,"cc_smoke",1.5,2,.05,0,"cc_dark",.08); rbox(k,f,0,f.L,z+b+h-.4,z+b+h,-.6,.05,"cc_rib")
         k.flat(Q,z+b+h,"roof_flat"); z+=b+h-.0
-    x,y,a,b,r=obb(P); C=circ(x,y,23.0,8,r+pi/8); H=Polygon(circ(x,y,20.5,8,r+pi/8)); h=[c[:2] for c in shapely.geometry.polygon.orient(max(polys(H),key=lambda p:p.area),1.0).exterior.coords][:-1]
+    x,y,a,b,r=obb(P); H=Polygon(circ(x-.8,y+3,29.5,8,r+pi/8)).intersection(P.buffer(-1.6,join_style=2)); h=[c[:2] for c in shapely.geometry.polygon.orient(max(polys(H),key=lambda p:p.area),1.0).exterior.coords][:-1]
     for f in edges(h):
         if f.L<.5: continue
-        wall(k,f,z-.2,z+5.4,[],"cc_rib"); m=max(1,int(f.L/1.1)); [rbox(k,f,f.L*(q+.5)/m-.25,f.L*(q+.5)/m+.25,z,z+5.4,0,.35,"cc_rib") for q in range(m)]
-    sloped(k,Polygon(h),z+5.4,.55,2.0,4.6,"lead","lead"); BY.plant(k,Polygon(h).buffer(-9),z+10.0,5,3); f=max((f for f in edges(R) if f.n[0]<-.6),key=lambda f:f.L); words(k,f,"ST DAVID'S HALL",f.L/2,G+5.35,9.5,"sh_letter",.5); k.finish(col)
+        wall(k,f,z-.2,z+9.2,[],"cc_rib"); m=max(1,int(f.L/1.1)); [rbox(k,f,f.L*(q+.5)/m-.25,f.L*(q+.5)/m+.25,z,z+9.2,0,.35,"cc_rib") for q in range(m)]
+    sloped(k,Polygon(h),z+9.2,.3,2.0,4.4,"lead","lead"); BY.plant(k,Polygon(h).buffer(-16),z+13.6,5,3); f=max((f for f in edges(R) if f.n[0]<-.6),key=lambda f:f.L); words(k,f,"ST DAVID'S HALL",f.L/2,G+5.35,9.5,"sh_letter",.5); k.finish(col)
 
 # ================================================================= the Hayes: flats and shops, John Lewis, library
 def cells(k,ring_,z0,nf,fh,style,seed,skip=None,bal=None):
@@ -203,14 +203,15 @@ def st_davids(col):
         rbox(k,f,.3,f.L-.3,G+H1-.35,G+H1-.27,.1,2.3,"st_clear"); [rbox(k,f,a-.04,a+.04,G+H1-.27,G+H1-.05,0,2.3,"cc_steel") for a in np.arange(1,f.L,2.9)]
     A=shapely.union_all([RAW("ce05c"),RAW("38374")]).buffer(.05); G=G_(150,240); inner=[p for p in polys(A)]
     for p in inner:
-        k.flat(p,G+H-.4,"roof_flat")
+        k.flat(p,G+H-.4,"roof_flat"); back=p.difference(LineString(W).buffer(13.6))
+        [k.prism(q,G+H-.5,G+16.6,S,"roof_flat") for q in polys(back) if q.area>20]
         for q in edges([c[:2] for c in shapely.geometry.polygon.orient(p.simplify(.5),1.0).exterior.coords][:-1]):
             if not any(abs(q.d@f.d)>.9 and LineString([f.p,f.q]).distance(Point((q.p+q.q)/2))<2 for f in F): wall(k,q,G-1.5,G+H,[],S)
     def blk(f,a0,a1,nf,kind,dep=14.5,o=-.9,bal=1,z=None):
         r=[f(a0,0,o)[:2],f(a1,0,o)[:2],f(a1,0,o-dep)[:2],f(a0,0,o-dep)[:2]]; r=[c[:2] for c in shapely.geometry.polygon.orient(Polygon(r),1.0).exterior.coords][:-1]; zz=z0(f)+H-.1 if z is None else z; t=kind=="t"; cells(k,r,zz,nf,3.05,(S,"cc_buff") if t else ("cc_white","cc_buff"),(round(f.L),round(a0)),bal=(*f.n,bal)); zt=zz+nf*3.05+.6; P=Polygon(r)
         k.flat(P,zt-.3,"roof_flat")
         if t: Q=P.buffer(-1.8,join_style=2); q=[c[:2] for c in shapely.geometry.polygon.orient(Q,1.0).exterior.coords][:-1]; [BY.curtain(k,g,zt-.3,zt+2.6,"window",1.5,1,.05,0,"cc_dark",.08) for g in edges(q)]; k.prism(P.buffer(.9,join_style=2),zt+2.6,zt+2.95,"cc_dark","roof_flat",True)
-    blk(F[0],0,17,8,"t",bal=2); blk(F[0],17,51,5,"w",12.5,-1.6); blk(F[0],51,F[0].L,10,"t",16,bal=2); blk(F[1],2,42,5,"w",12.5,-1.6); blk(F[1],42,F[1].L-1,10,"t",16,bal=2); blk(F[2],1,F[2].L,8,"t",13); blk(F[3],0,F[3].L,8,"t",13); blk(F[4],0,F[4].L,8,"t",13); blk(F[5],0,F[5].L,7,"w",12.5); blk(F[6],0,F[6].L,7,"w",12.5,-1.4); k.finish(col)
+    blk(F[0],0,17,6,"t",45,bal=2); blk(F[0],17,38,5,"w",12.5,-1.6); blk(F[0],38,56,8,"t",45,bal=2); blk(F[0],56,F[0].L,5,"w",12.5,-1.6); blk(F[1],1,18.6,5,"w",12.5,-1.6); blk(F[1],18.6,36.6,8,"t",45,bal=2); blk(F[1],36.6,F[1].L-1,5,"w",12.5,-1.6); blk(F[2],1,F[2].L,8,"t",13); blk(F[3],0,F[3].L,8,"t",13); blk(F[4],0,F[4].L,8,"t",13); blk(F[5],0,F[5].L,5,"w",12.5); blk(F[6],0,F[6].L,5,"w",12.5,-1.4); k.finish(col)
 def st_davids_centre(col):
     """the shopping centre behind: plain stone-clad volumes, its three public fronts and the long glazed roof of Grand Arcade"""
     k=K("st_davids_centre"); P=RAW("9333d").buffer(0); A=shapely.union_all([RAW("ce05c"),RAW("38374"),RAW("448e2")]).buffer(.3); g=P.difference(A); Z=G_(200,330); H=13.2; gl=RAW("a50fc"); PB=[p for i,p,_,_ in T.plots()]
@@ -223,7 +224,7 @@ def st_davids_centre(col):
                 m=(f.p+f.q)/2; pub=(f.L>16 and ((m[1]>548 and f.n[1]>.5) or (m[0]<86 and 396<m[1]<430 and f.n[0]<0)))
                 if pub: T.modern(k,f,dict(mod="clad",w="cc_pink",d="st_sand",nf=2,at=(.2,.5,.8),shop=["cc_dark"],gf=5.0),G_(*f(f.L/2,0,2)[:2]),("sdc",round(f.L))); wall(k,Fr(f(0,0,-.4)[:2],f(f.L,0,-.4)[:2]),Z+9,Z+H+.8,[],"cc_pink"); words(k,f,"ST DAVID'S",f.L/2,G_(*m)+10.2,6,"cc_dark",.1)
                 else: wall(k,f,Z-3,Z+H+.8,[],"cc_rib" if R_(round(f.L*10))<.5 else "cc_pink")
-    ax=LineString([(181,319),(205,262),(219,232),(240,187),(256,135)]); c=[np.array(p) for p in ax.coords]; r=5.6; zb=Z+H+1.0   # barrel of glass over Grand Arcade
+    ax=LineString([(181,319),(205,262),(219,232),(240,187),(256,135)]); c=[np.array(p) for p in ax.coords]; r=5.6; zb=Z+19.6   # barrel of glass over Grand Arcade
     for a,b in zip(c,c[1:]):
         f=Fr(a,b); Q=[(r*math.cos(t),zb+.62*r*math.sin(t)) for t in np.linspace(0,pi,11)]; n=int(f.L/2.6)
         for (o,z),(o2,z2) in zip(Q,Q[1:]): quad4(k,f(0,z,o),f(f.L,z,o),f(f.L,z2,o2),f(0,z2,o2),"st_clear"); k.beam(f(0,z,o),f(f.L,z,o),.035,"cc_white",4)
@@ -418,6 +419,11 @@ PARTS=dict(church=st_johns,oldlib=old_library,market=market,hall=st_davids_hall,
 def build(col):
     import cathays as CP
     mats(); only=os.environ.get("CC_ONLY"); [f(col) for n,f in PARTS.items() if not only or n in only.split(",")]
+    import fit; has=lambda n:any(o.name==n for o in col.all_objects)                                 # heights from the laser survey: (modelled, measured)
+    fit.refit(col,[dict(only=("john_lewis",),pts=[(0,0),(20,23.6),(30,28.4)],g=10.5),dict(only=("st_davids_cathedral",),pts=[(0,0),(14.4,16.4),(20,22.6),(37.4,33.6)],g=10.4),dict(only=("st_johns",),pts=[(0,0),(15,15),(42.6,40.3)],g=11.1),
+        dict(only=("central_library",),fn=lambda x,y,z:z*(22.3+np.clip(x-166,-6,34)*.235)/26,g=9.8)])
+    if has("st_davids_centre"): fit.restep(col,"9333d7",13.9,"cc_pink",only=("st_davids_centre",),P=RAW("9333d").buffer(0).difference(shapely.union_all([RAW("ce05c"),RAW("38374"),RAW("448e2")]).buffer(.3)),keep=RAW("a50fc"),bands=3.3,g=float(G_(200,330)))
+    if has("queens_arcade"): fit.restep(col,"fb9156",11.6,"cc_buff",only=("queens_arcade",))
 if __name__=="__main__":
     I=[]
     for i in IDS:

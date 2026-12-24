@@ -582,10 +582,15 @@ def build_armspark(col):
         if l.is_empty: continue
     # south stand: backs straight on to the big stadium's north stand
     S=F["S"].difference(ol); s0,s1=np.array([-323.1,278.5]),np.array([-416.6,233.5]); fl=LineString([s0-(s1-s0)*.2,s1+(s1-s0)*.2])
-    terrace(st,S,fl,6,.55,APZ+.4,.2,base=5.5); terrace(st,S,fl,9,.8,APZ+2.6,.42,seat,base=APZ,d0=3.6); roof(S,s0,s1,1.4,APZ+10.6,APZ+9.8,12.0,10.8)
+    terrace(st,S,fl,6,.55,APZ+.4,.2,base=5.5); terrace(st,S,fl,9,.8,APZ+2.6,.42,seat,base=APZ,d0=3.6); roof(S,s0,s1,1.4,APZ+14.2,APZ+13.7,12.0,10.8)
     # river end: low curved terrace, east end: stepped terrace in front of the four-storey clubhouse block
     Wt=max(polys(F["W"].buffer(-.4).buffer(.4)),key=lambda p:p.area); fl=LineString([(-424,226),(-428.1,232.5),(-430.4,238.5),(-443.1,259.4),(-445.3,264),(-453.4,287.1),(-456.5,297)])
     terrace(st,F["W"],fl,7,.85,APZ+.5,.36,seat,base=5.8,aisle=8)
+    st.prism(Wt.buffer(.5,join_style="mitre"),APZ+10.3,APZ+10.65,"stad_clad_dark","stad_roof"); far=Wt.exterior      # its roof stands 11 m up in the laser survey
+    for t in np.arange(2,fl.length,6.0):
+        a=np.array(fl.interpolate(t).coords[0]); b=np.array(fl.interpolate(t+.5).coords[0]); u=(b-a)/np.linalg.norm(b-a); n=np.array([-u[1],u[0]]); l=LineString([a-n*14,a+n*14]).intersection(Wt)
+        if l.is_empty or l.length<3: continue
+        g=max(getattr(l,"geoms",[l]),key=lambda q:q.length); c=max((np.array(q) for q in g.coords),key=lambda q:np.hypot(*(q-APC))); c=c+(APC-c)/np.linalg.norm(APC-c)*.7; tube(st,(*c,5.5),(*c,APZ+10.3),.2,"stad_steel",n=8); tube(st,(*c,APZ+7.4),(*(c+(APC-c)/np.linalg.norm(APC-c)*4),APZ+10.3),.12,"stad_steel",n=6)
     E=F["E"]; e0,e1=np.array([-321.5,292.9]),np.array([-343.2,337.6]); d=(e1-e0)/np.linalg.norm(e1-e0); n=np.array([d[1],-d[0]]); fl=LineString([e0-d*12,e1+d*12])
     terrace(st,E,fl,9,.8,APZ+.5,.3,base=6.5); blk=E.intersection(Polygon([e0-d*20+n*7.4,e1+d*20+n*7.4,e1+d*20+n*40,e0-d*20+n*40])); st.prism(blk,6.5,APZ+12.4,"brick_buff"); st.prism(blk.buffer(.35,join_style="mitre"),APZ+12.4,APZ+12.9,"stad_clad","roof_flat")
     p0,p1=e0+n*7.4,e1+n*7.4
@@ -613,3 +618,7 @@ def lamp(mb,p,z,d,s,r):
 def build(col):
     mats(); ol=Outline(); st=stations()
     build_bowl(col,ol,st); build_field(col); build_roof(col,ol,st); build_trusses(col,ol); build_masts(col); build_shell(col,ol); build_gates(col); build_walkway(col); build_apron(col,ol); build_armspark(col)
+    import fit; roof=("stadium_roof_fixed","stadium_roof_understeel"); g=dict(g=6.6)                 # heights from the laser survey: (modelled, measured)
+    fit.refit(col,[dict(only=("stadium_roof_panels",),pts=[(36,39.6),(47,41.0),(49,41.8),(52,45),(55.6,49)],**g),dict(only=("stadium_trusses",),pts=[(34,36.2),(36.8,40.4),(48.2,46.4)],**g),
+        *[dict(id=i,buf=.3,only=roof+("stadium_shell","stadium_frames"),pts=[(0,0),(20,17),(31,19.6),(36,21.4)],**g) for i in("ed036f","06e143")],dict(only=roof+("stadium_shell","stadium_frames"),pts=[(0,0),(24,25),(31,33.2),(34,36.2),(36.8,40.4)],**g),
+        dict(id="203c3a",only=("armspark_stands",),pts=[(0,0),(13.3,8.6)]),dict(id="003191",only=("armspark_stands",),pts=[(0,0),(11.5,9.4),(13.2,11.0)])])

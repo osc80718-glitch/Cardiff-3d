@@ -490,16 +490,16 @@ def city_hall(col):
         lx,ly=(2.2,1.0) if a==0 else (1.0,2.2); r.bx(x,y,ZP-.2,lx,ly,5.3,ST); r.bx(x,y,ZP+5.1,lx+.3,ly+.3,.22,ST); r.bx(x,y,ZP+5.32,lx+.1,ly+.1,.18,ST)
         for s in(-.6,0,.6): lathe(r,x+(s if a==0 else 0),y+(s if a else 0),ZP+5.5,[(.16,0),(.13,.5),(.17,.55),(.17,.62)],8,"terracotta")
     # small ventilation tower over the rear range (listed as 'smaller tower to rear'; position and size EST)
-    A=[(-3.0,38.7),(1.8,38.7),(1.8,43.5),(-3.0,43.5)]; z1=25.2
+    A=[(-1.9,30.6),(2.9,30.6),(2.9,35.4),(-1.9,35.4)]; z1=25.2
     for f in edges(A):
-        o_=(f.L/2,20.0,1.5,3.9,"round"); hole=Polygon(opoly(*o_)); rel(k,f,sbox(0,ZP-.2,f.L,z1).difference(hole),-.3,0,ST); surround(k,f,o_,.22,.12); [rbox(k,f,o_[0]-.75,o_[0]+.75,20.1+.4*j,20.25+.4*j,-.3,-.05,ST) for j in range(8)]
+        o_=(f.L/2,20.0,1.5,3.9,"round"); hole=Polygon(opoly(*o_)); rel(k,f,sbox(0,-1,f.L,z1).difference(hole),-.3,0,ST); surround(k,f,o_,.22,.12); [rbox(k,f,o_[0]-.75,o_[0]+.75,20.1+.4*j,20.25+.4*j,-.3,-.05,ST) for j in range(8)]
         for s in(0,1): courses(k,f,ZP,z1,a0=-.1 if s==0 else f.L-.9,a1=.9 if s==0 else f.L+.1,out=.1)
-    entab(k,A,z1,1.0,.6,sp=.4); lathe(r,-.6,41.1,z1+1.0,[(2.3,0),(2.25,.6),(1.9,1.4),(1.2,2.1),(.6,2.5),(.55,3.4),(.75,3.5),(.3,4.1),(.08,4.6),(.03,5.6)],16,"lead",merge=False)
+    entab(k,A,z1,1.0,.6,sp=.4); lathe(r,.5,33.0,z1+1.0,[(2.3,0),(2.25,.6),(1.9,1.4),(1.2,2.1),(.6,2.5),(.55,3.4),(.75,3.5),(.3,4.1),(.08,4.6),(.03,5.6)],16,"lead",merge=False)
     ch_tower(t); [x.finish(col) for x in(k,r,q,t)]
     return G
 def ch_tower(t):
     """59 m clock tower over the west entrance: plain shaft, open belfry, clock stage with the Four Winds, putti stage, cupola. Stage heights EST"""
-    X,Y=-37.7,.5; sq=lambda h:[(X-h,Y-h),(X+h,Y-h),(X+h,Y+h),(X-h,Y+h)]
+    X,Y=-31.9,1.1; sq=lambda h:[(X-h,Y-h),(X+h,Y-h),(X+h,Y+h),(X-h,Y+h)]
     def cham(h,c): return [(X-h+c,Y-h),(X+h-c,Y-h),(X+h,Y-h+c),(X+h,Y+h-c),(X+h-c,Y+h),(X-h+c,Y+h),(X-h,Y+h-c),(X-h,Y-h+c)]
     H=4.45; z1=30.2
     for f in edges(sq(H)):
@@ -847,3 +847,15 @@ def build(col):
     _mats(); only=os.environ.get("CATHAYS_ONLY")
     for n,fn in PARTS.items():
         if not only or n in only.split(","): fn(col)
+    fitted(col)
+def fitted(col):
+    """heights from the laser survey: the list pairs what was modelled from photographs with what was measured"""
+    import fit
+    g=dict(g=12.8); u=dict(g=14.8)
+    fit.refit(col,[dict(only=("city_hall_walls","city_hall_roofs"),pts=[(0,0),(8,6.9),(16.5,13.1),(17.7,14.3),(20.5,17.4),(26.2,22.6),(31,25.6)],**g),dict(only=("city_hall_dome",),pts=[(17,14.3),(20.2,17.0),(31.5,27.6),(37.1,32.0)],**g),
+        dict(only=("city_hall_clock_tower",),pts=[(0,0),(17.7,14.3),(31,29.6),(59.3,58.3)],**g),dict(only=("museum_walls","museum_roofs"),pts=[(0,0),(3.2,3.2),(11,14.8),(15,19.2)],g=12.9),dict(only=("museum_dome",),pts=[(8,11),(11,14.8),(25.8,31.0)],g=12.9),
+        dict(only=("lawcourts_roof",),pts=[(14,14.5),(18,17.4),(23.9,20.5)],g=12.7),dict(only=("lawcourts",),pts=[(0,0),(14,12.9),(18.4,15.2),(33.8,29.4)],g=12.7),
+        dict(only=("university_main",),pts=[(0,0),(14,11.6),(19,14.0),(31,26.2)],**u),dict(only=("temple_of_peace",),pts=[(0,0),(10.4,13.0),(14.7,15.7)],id="70d3ce",all=1),dict(only=("university_registry",),pts=[(0,0),(12.3,8.7),(13.9,10.6),(21,18.1)],id="aa2c7a",all=1)])
+    if any(o.name.startswith("museum_roofs") for o in col.all_objects): fit.upper(col,fit.foot("61c79c").difference(Point(50.5,967).buffer(17)),16.4,ST,start=14.0,name="museum_attics",least=80)
+    if any(o.name.startswith("lawcourts") for o in col.all_objects): fit.restep(col,"500051",12.9,ST,"lead",only=("lawcourts",),lower=True,edge=9.5,keep=Polygon([(-109,868),(-135,900),(-146,891),(-120,859)]).buffer(1))
+    if any(o.name.startswith("university_main") for o in col.all_objects): fit.upper(col,"836abc",15.6,ST,"slate",start=9.0,least=60)
