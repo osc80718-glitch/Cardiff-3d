@@ -659,6 +659,7 @@ def one_block(D, R, i, es, h, top, erd, face, r):
     if h<4.2 and A<260 and sp is None and c not in CHURCH and not ci: style = "punch"
     wd = min(D.hi[i]-D.lo[i]); balc = 0; shopf = 0; roofk = "flat"; wall = trim = None; glass = MI["window"]; frame = MI["bl_frame"]; fh, gf, sp_, ww, wh, sill = 3.1,3.4,3.1,1.35,1.5,.95; par = .9 if A>150 else .4
     name = D.name[i].lower(); retail = c in("retail","supermarket","commercial") or any(k in name for k in("store","retail","tesco","asda","lidl","aldi","costco","halfords","currys","warehouse","shed ","garage","motor","unit"))
+    if c=="" and "hotel" in name: c = "hotel"
     if c in CHURCH or "church" in name and c=="": style = "church"
     elif c=="parking" or "car park" in name: style = "deck"
     elif c in SHEDCLS or (not ci and not bay and h<13 and A>420 and fill>.6 and wd>14 and (retail or c in("","commercial","service")) and r[0]<.86): style = "shed"
@@ -674,7 +675,7 @@ def one_block(D, R, i, es, h, top, erd, face, r):
     flats = c in("apartments","dormitory","residential","hotel") or (bay and style=="punch"); old = (ci and A<650 and h<19) or (not ci and not flats and not bay and dc<3000 and r[2]<.5 and h>6)
     if style=="punch":
         if old: wall = G("bl_stone","bl_red1","bl_port","bl_red2","bl_buff1","bl_white1","bl_red3","bl_pen1","bl_cream1","bl_stone"); trim = MI["bl_stone"] if wall!=MI["bl_stone"] else MI["bl_port"]; fh, gf, sp_, ww, wh, sill = 3.5,4.1,2.55,1.15,1.95,.8
-        elif flats: wall = G("bl_red3","bl_buff1","bl_white1","bl_clad1","bl_buff3","bl_brown1","bl_white2","bl_red1") if h>9 else G("bl_red1","bl_red3","bl_buff1","bl_brown1","bl_buff2","bl_dash1"); fh, gf, sp_, ww, wh, sill = 2.95,3.1,2.9,1.5,1.55,.85; balc = int((h>10.5 or bay) and r[3]<.75); frame = MI["bl_frame_dark"] if (h>11 and r[4]<.55) else frame
+        elif flats: wall = G("bl_red3","bl_buff1","bl_white1","bl_clad1","bl_buff3","bl_brown1","bl_white2","bl_red1") if h>9 else G("bl_red1","bl_red3","bl_buff1","bl_brown1","bl_buff2","bl_dash1"); fh, gf, sp_, ww, wh, sill = 2.95,3.1,2.9,1.5,1.55,.85; balc = int((h>10.5 or bay) and r[3]<.75 and c!="hotel"); frame = MI["bl_frame_dark"] if (h>11 and r[4]<.55) else frame
         else: wall = G("bl_conc1","bl_buff3","bl_clad4","bl_red3","bl_port","bl_buff2","bl_brown1"); fh, gf, sp_, ww, wh, sill = 3.5,4.0,2.9,1.55,1.9,.8; frame = MI["bl_frame_dark"] if r[4]<.5 else MI["bl_frame_grey"]
     elif style=="ribbon": wall = G("bl_conc1","bl_buff2","bl_clad1","bl_red3","bl_conc2","bl_brown1","bl_buff3","bl_port"); glass = G("bl_glz1","bl_glz2","bl_glz3","bl_glz4","bl_glz2","bl_glz1"); fh, gf, sp_, wh, sill = 3.6,4.0,1.65,1.75,.95; frame = MI["bl_frame_grey"] if r[4]<.6 else MI["bl_frame_dark"]
     elif style=="curtain": wall = G("bl_clad2","bl_clad3","bl_clad1"); glass = G("bl_glz1","bl_glz2","bl_glz3","bl_glz2"); fh, gf, sp_ = 3.8,4.4,1.55; frame = MI["bl_clad3"] if r[4]<.6 else MI["bl_clad1"]
@@ -706,13 +707,13 @@ def one_block(D, R, i, es, h, top, erd, face, r):
     if roofk=="pitched" and not rects: roofk = "flat"
     parts, fit = None, None
     if D.meas[i]:                                                            # what the laser survey says the roof is
-        rc = pitched_rects(D,i) if (A<14000 and D.nv[i]<70 and not (sp and h>25)) else None
+        rc = pitched_rects(D,i) if (A<14000 and D.nv[i]<70 and (style=="church" or D.hk[i]<=22)) else None
         if style=="church": h = max(3.2,D.hk[i]*.72)
         if rc and sum(q[4] for q in rc)>=.78*A or rc and style=="church": fit = measured.spans(rc,D.th[i])
         if fit and (fit["tan"]<.09 or fit["mis"]>(1.6 if style=="church" else .55+.25*fit["tan"]) or fit["eaves"]-z0<1.8): fit = None
         if fit:
             roofk, rects = "pitched", rc; h = max(2.0,fit["eaves"]-z0); style = "punch" if style in("ribbon","curtain","deck") else style
-            if style=="punch" and fit["tan"]<.2 and A>380 and fill>.6: style = "shed"; wall = G("bl_shed1","bl_shed2","bl_shed3","bl_shed4","bl_shed5"); trim = G("bl_red3","bl_buff2","bl_brown1","bl_conc2","bl_red2"); glass = MI["bl_shopglass"]; frame = MI["bl_frame_dark"]
+            if style=="punch" and fit["tan"]<.2 and A>380 and fill>.6 and D.hk[i]<13 and c not in("hotel","apartments","residential","dormitory","office","university","school","college","hospital"): style = "shed"; wall = G("bl_shed1","bl_shed2","bl_shed3","bl_shed4","bl_shed5"); trim = G("bl_red3","bl_buff2","bl_brown1","bl_conc2","bl_red2"); glass = MI["bl_shopglass"]; frame = MI["bl_frame_dark"]
         elif style!="church": roofk, rects = "flat", None; parts = D.parts.get(i); h = max(2.4,D.hk[i]+(par if A>70 and D.hk[i]>4 else .1))
         if h<gf+1: gf = max(2.0,h-.5)
     nf = max(1,int(round((h-(par if roofk=="flat" else .15)-gf)/fh))+1); 

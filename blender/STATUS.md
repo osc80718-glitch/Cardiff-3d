@@ -36,7 +36,7 @@ Client's main requirement: realistic, like real life; everything compared with r
 | city/horizon | DONE |
 | assemble.py | DONE: builds everything in about 7 minutes (5 GB of memory); a picture needs about 10 GB, so run nothing else beside it |
 
-**Clashes found and fixed when joining:** shops on the museum's front steps (mapped as a building), the city's grass showing through the cricket field, school fields drawn as paving, dock masts drawn as trees.
+**Clashes found and fixed when joining:** shops on the museum's front steps (mapped as a building), the city's grass showing through the cricket field, school fields drawn as paving, dock masts drawn as trees, the museum standing 4.5 m too deep with its steps buried (its base came from the sunken yard behind; now fixed at 13.3 m), tall blocks with nearly flat roofs drawn as windowless sheds (Clayton Hotel). Market hall interior rebuilt from a photo.
 **Possible next steps, only when the client says so:** law courts, university and Temple of Peace closer to photos; Central Square fronts; the 143 made-up shopfronts; house styles by area; any street the client sends photos of.
 
 **Lesson:** always check a landmark with shot.py, not only preview.py. The map often has extra outlines inside a landmark (building parts, plinths) that the houses

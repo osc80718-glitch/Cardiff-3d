@@ -570,7 +570,7 @@ def mu_bays(k,f,nb,m=ST,upper=True):
         mu_glaze(k,f,o[0]); surround(k,f,o[0],.26,.14); rbox(k,f,a-1.6,a+1.6,9.05,9.27,0,.36,m); rbox(k,f,a-1.45,a+1.45,8.93,9.05,0,.2,m)
         for q in o[1:]: mu_glaze(k,f,q,.35,3,2)
         if upper: surround(k,f,o[1],.16,.08,key=False)
-    wall(k,f,-1.6,ME,ops,m); courses(k,f,-1.5,MF-.3,ops,m,h=.55,out=.2,gap=.05,g=.04)
+    wall(k,f,-5.2,ME,ops,m); courses(k,f,-1.5,MF-.3,ops,m,h=.55,out=.2,gap=.05,g=.04)
     n=nb+1
     for i in range(n if nb else 0):
         a=w*i; lo=a-.5 if i else 0; hi=a+.5 if i<nb else f.L
@@ -579,14 +579,15 @@ def mu_pavilion(k,f,groups=1,seed=1):
     """projecting bay: a tall window between two Doric columns in antis"""
     L=f.L; w=min(2.1,L*.17); r=Fr(f.p-f.n*1.25,f.q-f.n*1.25); T=t_column(ME-MF,1.32,"doric",ST,28,True)
     for a0,a1 in((0,w),(L-w,L)):                                          # antae with their returns
-        wall(k,f,-1.6,ME,[],a0=a0,a1=a1); rbox(k,f,a0-(.0 if a0 else .1),a1+(.1 if a1==L else 0),ME-.6,ME-.22,0,.12,ST); x=a1 if a0==0 else a0; q=[f(x,z,o) for z,o in((-1.6,-1.25),(-1.6,0),(ME,0),(ME,-1.25))]; k.add(q if a0==0 else q[::-1],[(0,1,2,3)],ST)
-    wall(k,f,-1.6,MF,[],a0=w,a1=L-w); courses(k,f,-1.5,MF-.3,h=.55,out=.2,gap=.05); k.add([f(w,MF,0),f(L-w,MF,0),f(L-w,MF,-1.25),f(w,MF,-1.25)],[(0,1,2,3)],ST); k.add([f(w,ME,0),f(L-w,ME,0),f(L-w,ME,-1.25),f(w,ME,-1.25)],[(3,2,1,0)],ST)
+        wall(k,f,-5.2,ME,[],a0=a0,a1=a1); rbox(k,f,a0-(.0 if a0 else .1),a1+(.1 if a1==L else 0),ME-.6,ME-.22,0,.12,ST); x=a1 if a0==0 else a0; q=[f(x,z,o) for z,o in((-1.6,-1.25),(-1.6,0),(ME,0),(ME,-1.25))]; k.add(q if a0==0 else q[::-1],[(0,1,2,3)],ST)
+    wall(k,f,-5.2,MF,[],a0=w,a1=L-w); courses(k,f,-1.5,MF-.3,h=.55,out=.2,gap=.05); k.add([f(w,MF,0),f(L-w,MF,0),f(L-w,MF,-1.25),f(w,MF,-1.25)],[(0,1,2,3)],ST); k.add([f(w,ME,0),f(L-w,ME,0),f(L-w,ME,-1.25),f(w,ME,-1.25)],[(3,2,1,0)],ST)
     c=L/2; ww=3.0 if L<13 else 3.8; o=[(c,MF+.75,ww,5.6,None),(c,ME-2.35,ww,1.6,None)]
     for q in o: mu_glaze(k,r,q,.4,4,6 if q[3]>3 else 2); surround(k,r,q,.3,.16,key=False)
     hood(k,r,c,MF+6.75,ww+1.3,o=.45,h=.01); wall(k,r,MF-.1,ME,o,a0=w,a1=L-w); d=ww/2+1.32
     for s in(-1,1): p=f(c+s*d,0,-.72); k.stamp(T,p[0],p[1],MF,f.r)
 def museum(col):
-    b,g=building(MU_ID); G=base_z(g); o,d=(31,997),37.0; k=K("museum_walls",o,d,G); q=K("museum_dome",o,d,G); r=K("museum_roofs",o,d,G); st=K("museum_steps",o,d,G)
+    # G is the forecourt; the service yard behind lies 4.5 m lower, so the walls run on down
+    b,g=building(MU_ID); G=13.3; o,d=(31,997),37.0; k=K("museum_walls",o,d,G); q=K("museum_dome",o,d,G); r=K("museum_roofs",o,d,G); st=K("museum_steps",o,d,G)
     E=edges(MU_RING); XC=-2.4; X0,X1=-15.2,10.4; courts=[Polygon(k.loc(Polygon(h)).simplify(.4)) for p in polys(g) for h in p.interiors]
     for i,f in enumerate(E):
         m=(f.p+f.q)/2; tn=f.n
@@ -596,7 +597,7 @@ def museum(col):
                 h=Fr(f(a0,0)[:2],f(a1,0)[:2]); mu_bays(k,h,1)
             continue
         if i in(43,40): mu_pavilion(k,f); continue                       # Museum Avenue pavilions
-        if f.L<2.4: wall(k,f,-1.6,ME,[]); courses(k,f,-1.5,MF-.3,h=.55,out=.2,gap=.05); continue
+        if f.L<2.4: wall(k,f,-5.2,ME,[]); courses(k,f,-1.5,MF-.3,h=.55,out=.2,gap=.05); continue
         if 16<=i<17:                                                      # Park Place side, with the lecture theatre against it
             for a0,a1,n in((0,6.3,1),(38.4,f.L,1)): mu_bays(k,Fr(f(a0,0)[:2],f(a1,0)[:2]),n)
             wall(k,f,8.0,ME,[],a0=6.3,a1=38.4); continue
@@ -613,7 +614,7 @@ def museum(col):
     pr=1.95; gc=5.0; gs=(L-gc-4*pr-4*.0-2*1.5)/2
     for s in(-1,1):
         for a in(gc/2+.75,gc/2+.75+pr,L/2-.95-pr,L/2-.95): k.stamp(T,(X0+X1)/2+s*a,-52.95,MF)
-    f=Fr((X0,-53.8),(X1,-53.8)); wall(k,f,-1.6,MF,[]); rbox(k,f,0,L,ME-.0,ME+.03,-1.7,0,ST)
+    f=Fr((X0,-53.8),(X1,-53.8)); wall(k,f,-5.2,MF,[]); rbox(k,f,0,L,ME-.0,ME+.03,-1.7,0,ST)
     entab(k,MU_RING,ME,MP-ME,1.15,sp=.95); string(k,MU_RING,MF-.32,.32,.28); body=Polygon(MU_RING)
     # ---- steps: a double flight of granite between lamp pedestals
     def ground(u,v): return float(st.gz(u,v))
@@ -658,7 +659,7 @@ def museum(col):
     # ---- lecture theatre apse
     A=MU_ARC; F=[Fr(A[i],A[i+1]) for i in range(len(A)-1)]; zt=9.0
     for i,f in enumerate(F):
-        a=f.L/2; o_=(a,3.6,min(1.5,f.L*.42),3.6,None); wall(k,f,-1.8,zt,[o_]); mu_glaze(k,f,o_,.3,2,5); surround(k,f,o_,.2,.1,key=False); courses(k,f,-1.5,MF-.3,h=.55,out=.2,gap=.05); rbox(k,f,-.35,.35,MF,zt-.05,0,.2,ST)
+        a=f.L/2; o_=(a,3.6,min(1.5,f.L*.42),3.6,None); wall(k,f,-5.2,zt,[o_]); mu_glaze(k,f,o_,.3,2,5); surround(k,f,o_,.2,.1,key=False); courses(k,f,-1.5,MF-.3,h=.55,out=.2,gap=.05); rbox(k,f,-.35,.35,MF,zt-.05,0,.2,ST)
     entab(k,A,zt,1.5,.7,closed=False,sp=.7); PA=Polygon(A); cc=PA.centroid; n=len(A); r.flat(PA.buffer(-.2),zt+1.45,"lead"); In=[(40.2+(x-40.2)*.93,18.8+(y-18.8)*.93) for x,y in A]; ap=(40.2,18.8,zt+4.2)
     r.add([(*p,zt+1.5) for p in In]+[ap],[(i,i+1,n) for i in range(n-1)],"lead")
     # ---- roofs: glazed gallery lanterns on leads, 1990s centre galleries
@@ -672,7 +673,7 @@ def museum(col):
     for h in courts:
         for f in edges(list(shapely.geometry.polygon.orient(h,-1.0).exterior.coords)[:-1]):
             if f.L<.3: continue
-            wall(k,f,-1.5,MP+.5,[]); rbox(k,f,0,f.L,MP+.35,MP+.55,-.4,.08,ST)
+            wall(k,f,-5.2,MP+.5,[]); rbox(k,f,0,f.L,MP+.35,MP+.55,-.4,.08,ST)
         k.drape(h,.45,"paving_dark")
     # the detached rotunda of 1993 (education/loading building) behind, low and plain
     for p in polys(k.loc(g)):
@@ -853,7 +854,7 @@ def fitted(col):
     import fit
     g=dict(g=12.8); u=dict(g=14.8)
     fit.refit(col,[dict(only=("city_hall_walls","city_hall_roofs"),pts=[(0,0),(8,6.9),(16.5,13.1),(17.7,14.3),(20.5,17.4),(26.2,22.6),(31,25.6)],**g),dict(only=("city_hall_dome",),pts=[(17,14.3),(20.2,17.0),(31.5,27.6),(37.1,32.0)],**g),
-        dict(only=("city_hall_clock_tower",),pts=[(0,0),(17.7,14.3),(31,29.6),(59.3,58.3)],**g),dict(only=("museum_walls","museum_roofs"),pts=[(0,0),(3.2,3.2),(11,14.8),(15,19.2)],g=12.9),dict(only=("museum_dome",),pts=[(8,11),(11,14.8),(25.8,31.0)],g=12.9),
+        dict(only=("city_hall_clock_tower",),pts=[(0,0),(17.7,14.3),(31,29.6),(59.3,58.3)],**g),dict(only=("museum_walls","museum_roofs"),pts=[(-9,-9),(0,0),(3.1,3.1),(15.3,14.7),(17.8,17.3)],g=12.9),dict(only=("museum_dome",),pts=[(12,11.6),(15.3,14.8),(30.3,31.0)],g=12.9),
         dict(only=("lawcourts_roof",),pts=[(14,14.5),(18,17.4),(23.9,20.5)],g=12.7),dict(only=("lawcourts",),pts=[(0,0),(14,12.9),(18.4,15.2),(33.8,29.4)],g=12.7),
         dict(only=("university_main",),pts=[(0,0),(14,11.6),(19,14.0),(31,26.2)],**u),dict(only=("temple_of_peace",),pts=[(0,0),(10.4,13.0),(14.7,15.7)],id="70d3ce",all=1),dict(only=("university_registry",),pts=[(0,0),(12.3,8.7),(13.9,10.6),(21,18.1)],id="aa2c7a",all=1)])
     if any(o.name.startswith("museum_roofs") for o in col.all_objects): fit.upper(col,fit.foot("61c79c").difference(Point(50.5,967).buffer(17)),16.4,ST,start=14.0,name="museum_attics",least=80)

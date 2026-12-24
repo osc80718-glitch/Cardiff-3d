@@ -39,7 +39,7 @@ def build(col, crop=None):
     V = np.column_stack([gx.ravel(),gy.ravel(),z.ravel()]); mesh("far_land",V,q,False)
     e = 70; xs, ys = [fx[0],x0-e,x1+e,fx[1]], [fy[0],y0-e,y1+e,fy[1]]; P = np.array([(a,b,SEA_Z-.06) for b in ys for a in xs]); mesh("far_sea",P,np.array([(j*4+k,j*4+k+1,j*4+k+5,j*4+k+4) for j in range(3) for k in range(3) if (j,k)!=(1,1)]),True)
 
-def haze(scene, reach=42000.):
+def haze(scene, reach=60000.):
     """blue of distance: mixes the horizon colour in with depth (nothing at 100 m, a tenth at 4 km, half at 25 km: a clear day); the sky is left alone"""
     for l in scene.view_layers: l.use_pass_z = True
     g = bpy.data.node_groups.new("Haze","CompositorNodeTree"); g.interface.new_socket("Image",in_out="OUTPUT",socket_type="NodeSocketColor"); N, L = g.nodes, g.links; r = N.new("CompositorNodeRLayers"); r.scene = scene; o = N.new("NodeGroupOutput")
