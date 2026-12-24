@@ -241,7 +241,7 @@ SPECIES=[("quercus","oak"),("oak","oak"),("tilia","lime"),("lime","lime"),("ulmu
          ("prunus","cherry"),("cherry","cherry"),("sorbus","cherry"),("malus","cherry"),("crataegus","cherry"),("magnolia","cherry"),("pyrus","cherry"),("pinus","pine"),("pine","pine"),("larix","pine"),("cedrus","pine"),("cupress","cypress"),("taxus","cypress"),("abies","cypress"),
          ("picea","cypress"),("sequoia","cypress"),("metasequoia","cypress"),("chamaecyparis","cypress"),("ilex","cypress"),("fagus","copper"),("beech","copper"),("acer","sycamore"),("aesculus","sycamore"),("fraxinus","sycamore"),("alnus","sycamore")]
 class Mask:
-    """1 m raster of what stands where: 1 building, 2 carriageway or track, 3 water, 4 landmark ground, 5 path, 6 pitch, 7 within 3 m of a building"""
+    """1 m raster of what stands where: 1 building, 2 carriageway or track, 3 water, 4 landmark ground, 5 path, 6 pitch, 7 within 3 m of a building, 8 a clearing a landmark asks for"""
     def __init__(s,box):
         from PIL import Image, ImageDraw
         s.x0,s.y0,x1,y1=[int(math.floor(v)) for v in box.bounds]; s.w=x1-s.x0+2; s.h=y1-s.y0+2; im=Image.new("L",(s.w,s.h),0); d=ImageDraw.Draw(im); P=lambda a:[(float(x-s.x0),float(y-s.y0)) for x,y in a]; hit=lambda b:b[0]<x1 and b[2]>s.x0 and b[1]<y1 and b[3]>s.y0
@@ -278,7 +278,7 @@ class Mask:
         s.solid=np.isin(before,(1,3))                                  # buildings and water, also where a landmark brings its own ground
         import glob,json
         for f in sorted(glob.glob(f"{ROOT}/landmarks/*.json")):          # clearings a landmark asks for: no trees, but the ground stays
-            for ring in json.load(open(f)).get("tree_clear_xy") or []: fill(shapely.Polygon(ring),4)
+            for ring in json.load(open(f)).get("tree_clear_xy") or []: fill(shapely.Polygon(ring),8)
         s.a=np.asarray(im)
     def at(s,p): i=np.clip((p[:,0]-s.x0).astype(int),0,s.w-1); j=np.clip((p[:,1]-s.y0).astype(int),0,s.h-1); return s.a[j,i]
 def grid(g,cell,p,seed,lim):
@@ -327,7 +327,7 @@ def build(col,crop=None):
     # every tree in the laser survey and satellite canopy map (build_trees.py)
     A=sv["tree"].astype(float); A=A[shapely.contains_xy(box,A[:,0],A[:,1])]; m=M.at(A); ok_=np.isin(M.a,(0,5,6,7)); land_=np.isin(M.a,(4,)); from scipy import ndimage as nd; ok_=ok_|(land_&~nd.binary_dilation(M.solid,iterations=2)); land_=land_&ok_
     d,(I,J)=nd.distance_transform_edt(~ok_,return_indices=True); r_=np.clip((A[:,1]-M.y0).astype(int),0,M.h-1); c_=np.clip((A[:,0]-M.x0).astype(int),0,M.w-1); mv=d[r_,c_]; on4=land_[r_,c_]; move=(mv>0)&(mv<=4.5)&~on4      # a crown's top can hang over the road, the trunk cannot
-    A[move,0]=J[r_,c_][move]+M.x0+.5; A[move,1]=I[r_,c_][move]+M.y0+.5; A=A[(mv<=4.5)|on4]; kind=np.full(len(A),"",dtype="U9"); lost=0
+    A[move,0]=J[r_,c_][move]+M.x0+.5; A[move,1]=I[r_,c_][move]+M.y0+.5; A=A[((mv<=4.5)|on4)&(M.a[r_,c_]!=8)]; kind=np.full(len(A),"",dtype="U9"); lost=0
     if len(A):
         K=cKDTree(A[:,:2])
         if named:
