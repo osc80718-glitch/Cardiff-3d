@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cardiff in 360°</title>
+<meta name="claude:search" content="Look around a detailed 3D model of Cardiff in 360 degrees. Drag to turn, pinch to zoom, and tap a place such as the castle, the stadium, Queen Street or Cardiff Bay to go there. Full-screen street-view style panoramas with a strip of places along the bottom.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--red:#d3122e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#5b86bd;color:#fff;font:500 16px/1.4 Overpass,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+canvas:active{cursor:grabbing}
+header{position:fixed;top:0;left:0;right:0;padding:14px 16px 40px;background:linear-gradient(#0a1c33cc,#0a1c3300);pointer-events:none}
+h1{margin:0;font-size:clamp(26px,7vw,40px);font-weight:800;line-height:1.05}
+header p{margin:4px 0 0;max-width:34em}
+#marks button{position:fixed;left:0;top:0;border:0;border-radius:6px;padding:0 12px;min-height:44px;background:#fff;color:#0a1c33;font:700 15px/1.1 Overpass,system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #0a1c3366}
+#marks button::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;overflow-x:auto;padding:24px 16px 16px;background:linear-gradient(#0a1c3300,#0a1c33d9);scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;display:flex;flex-direction:column;width:112px;padding:0;border:3px solid transparent;border-radius:10px;overflow:hidden;background:#0a1c33;color:#fff;font:700 14px/1.2 Overpass,system-ui,sans-serif;cursor:pointer}
+nav img{display:block;width:100%;height:62px;object-fit:cover}
+nav span{display:grid;place-items:center;flex:1;width:100%;padding:6px 4px 5px}
+nav [aria-current=true]{border-color:#fff;background:var(--red)}
+button:focus-visible{outline:3px solid #ffd400;outline-offset:2px}
+#msg{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);padding:12px 18px;border-radius:8px;background:#0a1c33e6;text-align:center;pointer-events:none;max-width:86vw}
+#msg[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="360 degree view. Drag, or use the arrow keys, to look around."></canvas>
+<header><h1 id="name">Cardiff</h1><p id="note"></p></header>
+<div id="marks"></div>
+<div id="msg" role="status">Loading the view</div>
+<nav id="places" aria-label="Places"></nav>
+<script src="spots.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('view'),gl=cv.getContext('webgl',{antialias:false}),msg=$('msg');
+const say=t=>{msg.hidden=!t;msg.textContent=t||''};
+let cur=null,yaw=0,pitch=0,fov=90,tex=null,want=0,vx=0,vy=0,drew=false,told=false,sizeT=0;
+const D=Math.PI/180;
+const nav=$('places');
+SPOTS.forEach(s=>{const b=document.createElement('button');b.id='go-'+s.id;const i=new Image();i.src='img/'+s.id+'_t.jpg';i.alt='';const t=document.createElement('span');t.textContent=s.name;b.append(i,t);b.onclick=()=>go(s.id);nav.append(b)});
+let prog,loc={};
+if(gl){
+  const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o};
+  const vs='attribute vec2 p;varying vec2 q;void main(){q=p;gl_Position=vec4(p,0.,1.);}';
+  const fs='precision highp float;varying vec2 q;uniform sampler2D t;uniform vec2 s;uniform vec2 a;void main(){vec3 d=normalize(vec3(q.x*s.x,1.,q.y*s.y));float c=cos(a.y),n=sin(a.y);d=vec3(d.x,d.y*c-d.z*n,d.y*n+d.z*c);float y=atan(d.x,d.y)+a.x;gl_FragColor=vec4(texture2D(t,vec2(fract(y/6.2831853+.5),.5-asin(clamp(d.z,-1.,1.))/3.14159265)).rgb,1.);}';
+  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const p=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
+  loc={s:gl.getUniformLocation(prog,'s'),a:gl.getUniformLocation(prog,'a')};
+  cv.addEventListener('webglcontextlost',()=>say('The view was closed by the phone. Reload the page to carry on.'));
+}else say('This browser cannot show 3D views. Try Safari or Chrome.');
+// half-width and half-height of the view at distance 1; fov is the angle across the longer side
+const half=()=>{const w=cv.clientWidth,h=cv.clientHeight,k=Math.tan(fov*D/2);return w>h?[k,k*h/w]:[k*w/h,k]};
+const pics={};
+const load=(id,small)=>{const u='img/'+id+(small?'_s':'')+'.jpg';return pics[u]||(pics[u]=new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{delete pics[u];no()};i.src=u}))};
+const put=i=>{
+  if(!gl)return;let im=i;const m=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  if(i.naturalWidth>m){im=document.createElement('canvas');im.width=m;im.height=m/2;im.getContext('2d').drawImage(i,0,0,m,m/2)}
+  if(tex)gl.deleteTexture(tex);tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  dirty();
+};
+async function go(id){
+  const s=SPOTS.find(x=>x.id===id)||SPOTS[0],n=++want;
+  cur=s;yaw=0;pitch=s.pitch;fov=90;vx=vy=0;$('name').textContent=s.name;$('note').textContent=s.note;
+  nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.id==='go-'+s.id));
+  const b=$('go-'+s.id);nav.scrollTo({left:b.offsetLeft-(nav.clientWidth-b.offsetWidth)/2});
+  if(location.hash.slice(1)!==s.id)history.replaceState(null,'','#'+s.id);
+  marks();
+  say('Loading the view');
+  try{const a=await load(s.id,true);if(n===want)put(a)}catch(e){}
+  try{const a=await load(s.id);if(n!==want)return;put(a);delete pics['img/'+s.id+'.jpg'];say(told?'':'Drag to look around, pinch to zoom');setTimeout(()=>{if(n===want)say('')},told?0:3500)}
+  catch(e){if(n===want)say('The sharp picture did not load. Tap the place to try again.')}
+}
+let mk=[];
+const marks=()=>{const box=$('marks');box.textContent='';mk=(cur.links||[]).map(l=>{const b=document.createElement('button');b.textContent=SPOTS.find(s=>s.id===l.id).name;b.onclick=()=>go(l.id);b.style.visibility='hidden';box.append(b);const c=Math.cos(l.pitch);return{b,v:[Math.sin(l.yaw)*c,Math.cos(l.yaw)*c,Math.sin(l.pitch)]}})};
+let queued=false;const dirty=()=>{if(!queued){queued=true;requestAnimationFrame(draw)}};
+function draw(){
+  queued=false;
+  if(!down&&(Math.abs(vx)+Math.abs(vy)>1e-4)){yaw+=vx;pitch+=vy;vx*=.93;vy*=.93;dirty()}
+  pitch=Math.max(-1.45,Math.min(1.45,pitch));
+  const r=Math.min(devicePixelRatio||1,2),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  const s=half();
+  if(gl&&tex){gl.viewport(0,0,w,h);gl.uniform2f(loc.s,s[0],s[1]);gl.uniform2f(loc.a,yaw,pitch);gl.drawArrays(gl.TRIANGLES,0,3)}
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),used=[],top=header.offsetHeight-20,bot=innerHeight-nav.offsetHeight;
+  for(const m of mk){
+    const x=m.v[0]*cy-m.v[1]*sy,f=m.v[0]*sy+m.v[1]*cy,z=m.v[2],d=f*cp+z*sp,u=z*cp-f*sp;let ok=d>.1,X=0,Y=0;
+    if(ok){const bw=m.b.offsetWidth,bh=52;X=(x/d/s[0]+1)/2*innerWidth-bw/2;Y=(1-u/d/s[1])/2*innerHeight-bh;
+      ok=X>-bw/2&&X<innerWidth-bw/2&&Y>top&&Y+bh<bot&&!used.some(o=>X<o[2]&&X+bw>o[0]&&Y<o[3]&&Y+bh>o[1]);if(ok)used.push([X,Y,X+bw,Y+bh])}
+    m.b.style.visibility=ok?'visible':'hidden';if(ok)m.b.style.transform=`translate(${X}px,${Y}px)`;
+  }
+}
+const header=document.querySelector('header');
+const pts=new Map();let down=false,gap=0;
+const spread=()=>{const p=[...pts.values()];return Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)};
+const zoom=k=>{fov=Math.max(25,Math.min(100,fov*k));dirty()};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});down=true;vx=vy=0;if(pts.size===2)gap=spread();if(!told){told=true;if(/Drag/.test(msg.textContent))say('')}});
+cv.addEventListener('pointermove',e=>{
+  const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===2){const g=spread();if(g>0&&gap>0)zoom(gap/g);gap=g;return}
+  const k=half()[0]*2/cv.clientWidth;vx=-dx*k;vy=dy*k;yaw+=vx;pitch+=vy;dirty();
+});
+const up=e=>{pts.delete(e.pointerId);down=pts.size>0;if(matchMedia('(prefers-reduced-motion:reduce)').matches)vx=vy=0;dirty()};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
+cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(k){yaw+=k[0];pitch+=k[1];dirty();e.preventDefault()}else if(e.key==='+'||e.key==='=')zoom(.9);else if(e.key==='-')zoom(1.1)});
+addEventListener('resize',dirty);
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==cur.id)go(h)});
+go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
